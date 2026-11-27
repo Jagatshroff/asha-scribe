@@ -1,36 +1,155 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ASHA Scribe
 
-## Getting Started
+Voice-first visit records and follow-up tasks for ASHA (Accredited Social Health Activist) workers.
 
-First, run the development server:
+An ASHA worker describes a household visit in her own words, by voice or by typing. ASHA Scribe turns that
+description into a structured visit record and suggested follow-up tasks, asks her to review and confirm
+everything, then saves it and keeps track of what is due.
+
+> **Speak → Transcribe → Extract → Review → Confirm → Save → Follow up → Track**
+
+Built for the Scaler × Wispr Flow hackathon.
+
+## What it is not
+
+ASHA Scribe is a documentation and task-management assistant. It does **not** diagnose, recommend treatment,
+prescribe medication or make clinical decisions. It records only what was said, marks every extracted detail as
+*reported*, and saves nothing until a person has reviewed and confirmed it. It has no government approval or
+integration.
+
+**Use synthetic (made-up) data only.** This is a prototype. Do not enter real patient details.
+
+## Features
+
+| Area | What works |
+| --- | --- |
+| Sign-in | Sign-up, sign-in, sign-out, database-backed sessions, expired-session handling |
+| Roles | ASHA worker, supervisor, administrator, enforced in the database by row level security |
+| Voice | Browser speech recognition (English, Hindi, Kannada where the browser supports them), every error state, typing always available |
+| Extraction | Patient name, visit type, visit date, reported facts and follow-ups with India-time dates |
+| Review | Every field editable, original words kept, reported vs confirmed facts, ambiguous dates resolved by the person, explicit confirmation |
+| Visits | Create, view, edit, delete (with confirmation), history with search and filters |
+| Follow-ups | Created on save, to do / overdue / done, complete, reopen, edit, add, delete |
+| Dashboards | Worker dashboard, daily summary, supervisor overview of assigned workers, admin user management |
+
+Reminders are shown inside the app. ASHA Scribe does **not** send SMS, WhatsApp or push notifications.
+
+## Tech stack
+
+- Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4
+- PostgreSQL 16 with `pgcrypto`, row level security on every table
+- `pg` for database access, `zod` for validation
+- Node's built-in test runner; Playwright for optional end-to-end tests
+
+## Run it locally
+
+### Prerequisites
+
+- Node.js 22.18 or later (the tests run TypeScript directly)
+- PostgreSQL 16 running locally, with permission to run `psql` as the `postgres` superuser (via `sudo`), and the
+  `pgcrypto` extension available (it ships with the standard PostgreSQL packages)
+
+### Steps
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci                 # install exact dependency versions
+npm run db:setup       # create roles and database, generate .env.local, apply migrations
+npm run db:seed        # load synthetic demo accounts and records
+npm run build
+npm run start          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For development with hot reload, run `npm run dev` instead of `build` and `start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`db:setup` writes a random database password into `.env.local` (git-ignored). See `.env.example` for the
+variables. To start over: `npm run db:reset && npm run db:seed`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Demo accounts (synthetic, for the demonstration only)
 
-## Learn More
+| Role | Email | Password |
+| --- | --- | --- |
+| Administrator | `admin@demo.asha-scribe.test` | `demo-admin-pass` |
+| Supervisor | `supervisor@demo.asha-scribe.test` | `demo-supervisor-pass` |
+| ASHA worker (assigned) | `asha1@demo.asha-scribe.test` | `demo-worker-pass` |
+| ASHA worker (assigned, Kannada) | `asha2@demo.asha-scribe.test` | `demo-worker-pass` |
+| ASHA worker (not assigned) | `asha3@demo.asha-scribe.test` | `demo-worker-pass` |
 
-To learn more about Next.js, take a look at the following resources:
+These passwords are public. Never load the demo seed into a deployment that holds real data.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+New sign-ups always become ASHA workers. Only an administrator can grant supervisor or administrator access.
+There is no way to create the first administrator through the app; the seed does it with database superuser
+rights.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Tests
 
-## Deploy on Vercel
+```bash
+npm run test:unit         # 56 tests: extraction, dates, validation, due dates, review drafts
+npm run test:integration  # 17 tests: row level security attacked directly as the app's database role
+npm run test:e2e          # 2 tests: full worker journey and supervisor isolation in a real browser
+npm run typecheck && npm run lint
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Integration tests need `db:setup` and `db:seed` (they use the demo administrator).
+- End-to-end tests need a running app (`BASE_URL`, default `http://localhost:3000`) and Playwright:
+  `npm i -D playwright && npx playwright install chromium`. They skip when Playwright is absent.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## How security works
+
+Every protection is enforced in the database, not only hidden in the interface.
+
+- **Two database roles.** `asha_owner` owns the schema. The app connects as `asha_app`, which has no
+  `BYPASSRLS`, so row level security applies to every query the app makes.
+- **The database decides who you are.** Each request sets the session token's hash, transaction-locally. Policies
+  find the user from a valid, unexpired session of an active account. App code never passes a user id, so a bug
+  cannot make one user act as another.
+- **Row level security on every table.**
+  - Workers see and change only their own visits and follow-ups.
+  - Supervisors see only the workers an administrator assigned to them, read-only.
+  - Administrators manage accounts and see counts, but no policy lets them read visit rows.
+- **Passwords** are hashed with bcrypt inside PostgreSQL. The app's role cannot read password hashes or
+  sessions at all.
+- **No self-escalation.** Sign-up can only create an ASHA worker. Column grants stop users changing their own
+  role. Admin functions check the caller inside the database and refuse changes to the caller's own account.
+- **Sessions** use a 256-bit random token in an httpOnly, SameSite=Lax cookie (Secure in production). Sign-out,
+  role changes and deactivation delete sessions, so a copied cookie stops working at once. Sign-in is
+  rate-limited, and gives one message for a wrong email or a wrong password.
+- **Validation.** Every input is validated on the server. Extraction output is checked against a strict schema
+  before it is shown, and the save schema requires explicit confirmation.
+- **Duplicate protection.** Each save carries a request id; the database's unique constraint makes a retried save
+  a no-op.
+- **Audit trail.** Database triggers log sign-ins and record changes with ids only, never patient details.
+- **Headers.** The app cannot be framed, MIME sniffing is off, and the microphone is allowed for this site only.
+
+## What is stored
+
+See the in-app page `/privacy`. In short: accounts, visit records the worker confirmed, the transcript of what
+was said or typed, follow-ups, and an id-only activity log. **Audio is never stored.** Workers can delete their
+own visits; deleting a visit deletes its follow-ups.
+
+## Project layout
+
+```
+db/migrations/        schema, row level security, auth and admin functions
+db/seed/demo.sql      synthetic demonstration data
+scripts/              database setup and seeding
+src/proxy.ts          optimistic redirect for signed-out visitors (no authorization decisions)
+src/lib/core/         pure logic: extraction, dates, validation, roles (unit tested)
+src/lib/server/       database access, sessions, data access layer, queries
+src/app/actions/      Server Actions (auth, visits, follow-ups, admin)
+src/app/(app)/        signed-in screens
+tests/                unit, integration, end-to-end
+```
+
+## Known limitations
+
+- **Extraction is rule-based.** No AI provider key was available, so extraction uses tested rules behind the
+  same strict schema an AI model would use. It works best in English. Hindi and Kannada cover common phrasings
+  only. Anything not recognised is left for the person to fill in, never guessed.
+- **Voice input depends on the browser.** Chrome, Edge and Safari support it; Firefox does not. Chrome sends
+  audio to its own speech service to produce text. Hindi and Kannada recognition depends on the browser. Voice
+  was checked in an automated browser without a microphone; a real spoken recording must be tried on a phone.
+- **Online only.** There is no offline mode.
+- **Not deployed.** The app runs locally; no hosting was set up.
+- **Sign-in rate limiting is per server process.** Several server instances would need a shared store.
+- **No script Content-Security-Policy yet**, only `frame-ancestors 'none'`.
+- **Visit edits are logged, but not field by field.**
