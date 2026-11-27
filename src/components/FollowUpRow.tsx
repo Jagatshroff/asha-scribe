@@ -6,6 +6,7 @@ import { completeFollowUp, deleteFollowUp, reopenFollowUp, updateFollowUp } from
 import { dueLabel } from '@/lib/core/due.ts';
 import type { CalendarDate } from '@/lib/core/dates.ts';
 import { Icon } from './Icon.tsx';
+import { showToast } from './Toast.tsx';
 
 export type FollowUpView = {
   id: string;
@@ -62,7 +63,20 @@ export function FollowUpRow({
             <label htmlFor={`a-${item.id}`} className="field-label text-sm">
               Task
             </label>
-            <input id={`a-${item.id}`} className="input" value={action} maxLength={300} onChange={(e) => setAction(e.target.value)} />
+            <input
+              id={`a-${item.id}`}
+              className="input"
+              value={action}
+              maxLength={300}
+              onChange={(e) => setAction(e.target.value)}
+              aria-invalid={!action.trim() ? true : undefined}
+              aria-describedby={!action.trim() ? `a-${item.id}-err` : undefined}
+            />
+            {!action.trim() && (
+              <p id={`a-${item.id}-err`} className="field-error">
+                Write what the task is.
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor={`d-${item.id}`} className="field-label text-sm">
@@ -113,7 +127,13 @@ export function FollowUpRow({
                   Reopen
                 </button>
               ) : (
-                <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => completeFollowUp(item.id))}>
+                <button type="button" className="btn btn-primary" disabled={pending} onClick={() =>
+                    run(
+                      () => completeFollowUp(item.id),
+                      () => showToast({ text: 'Task marked done.', actionLabel: 'Undo', onAction: () => reopenFollowUp(item.id) }),
+                    )
+                  }
+                >
                   <Icon name="check" /> {pending ? 'Saving…' : 'Mark done'}
                 </button>
               )}

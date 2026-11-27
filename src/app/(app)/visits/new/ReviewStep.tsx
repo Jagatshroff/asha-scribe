@@ -124,7 +124,7 @@ export function ReviewStep(props: Props) {
                   <button
                     key={c}
                     type="button"
-                    className={`btn ${draft.visitDate === c ? 'btn-primary' : 'btn-secondary'} min-h-[44px] text-sm`}
+                    className={`btn ${draft.visitDate === c ? 'btn-primary' : 'btn-secondary'} min-h-12 text-sm`}
                     aria-pressed={draft.visitDate === c}
                     onClick={() => patch({ visitDate: c })}
                   >
@@ -208,7 +208,7 @@ export function ReviewStep(props: Props) {
                   {(['reported', 'confirmed'] as const).map((b) => (
                     <label
                       key={b}
-                      className={`flex min-h-[40px] cursor-pointer items-center rounded-lg px-3 text-sm font-semibold ${
+                      className={`flex min-h-12 cursor-pointer items-center rounded-lg px-3 text-sm font-semibold ${
                         f.basis === b ? 'bg-brand text-white' : 'text-muted'
                       }`}
                     >
@@ -225,7 +225,7 @@ export function ReviewStep(props: Props) {
                 </fieldset>
                 <button
                   type="button"
-                  className="btn btn-danger ml-auto min-h-[44px] px-3 text-sm"
+                  className="btn btn-danger ml-auto min-h-12 px-3 text-sm"
                   onClick={() => setDraft((d) => ({ ...d, facts: d.facts.filter((x) => x.key !== f.key) }))}
                   aria-label={`Remove item ${i + 1}`}
                 >
@@ -322,7 +322,7 @@ export function ReviewStep(props: Props) {
                         <button
                           key={c}
                           type="button"
-                          className="btn btn-secondary min-h-[44px] text-sm"
+                          className="btn btn-secondary min-h-12 text-sm"
                           onClick={() => patchFollowUp(f.key, { dueDate: c })}
                         >
                           {formatLong(c)}
@@ -330,7 +330,7 @@ export function ReviewStep(props: Props) {
                       ))}
                     <button
                       type="button"
-                      className="btn btn-secondary min-h-[44px] text-sm"
+                      className="btn btn-secondary min-h-12 text-sm"
                       onClick={() => patchFollowUp(f.key, { hint: null })}
                     >
                       Save without a date
@@ -341,7 +341,7 @@ export function ReviewStep(props: Props) {
               <div className="mt-3 flex justify-end">
                 <button
                   type="button"
-                  className="btn btn-danger min-h-[44px] px-3 text-sm"
+                  className="btn btn-danger min-h-12 px-3 text-sm"
                   onClick={() => setDraft((d) => ({ ...d, followUps: d.followUps.filter((x) => x.key !== f.key) }))}
                   aria-label={`Remove task ${i + 1}`}
                 >

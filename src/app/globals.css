@@ -43,7 +43,7 @@
 }
 
 html {
-  font-size: 17px;
+  font-size: 106.25%; /* 17px at default, follows the browser text-size setting */
 }
 
 body {
@@ -97,7 +97,7 @@ h2 { letter-spacing: -0.01em; }
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 48px;
+  min-height: 3rem;
   padding: 0 1.25rem;
   border-radius: 0.75rem;
   font-weight: 600;
@@ -141,7 +141,7 @@ h2 { letter-spacing: -0.01em; }
 }
 .input {
   width: 100%;
-  min-height: 48px;
+  min-height: 3rem;
   padding: 0.6rem 0.85rem;
   border: 2px solid var(--line);
   border-radius: 0.65rem;
@@ -184,3 +184,28 @@ textarea.input { min-height: 8rem; resize: vertical; }
 .pill-neutral { background: var(--canvas); color: var(--muted); border: 1px solid var(--line); }
 
 .tabular { font-variant-numeric: tabular-nums; }
+
+/* Scroll edges: a soft fade where content meets the floating bars, instead
+   of a hard line. The line comes back for people who ask for more contrast. */
+.app-bar-top::after,
+.app-bar-bottom::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 0.75rem;
+  pointer-events: none;
+}
+.app-bar-top::after { top: 100%; background: linear-gradient(rgb(16 34 27 / 0.08), rgb(16 34 27 / 0)); }
+.app-bar-bottom::before { bottom: 100%; background: linear-gradient(rgb(16 34 27 / 0), rgb(16 34 27 / 0.08)); }
+@media (prefers-contrast: more) {
+  .app-bar-top { border-bottom: 1px solid var(--line); }
+  .app-bar-bottom { border-top: 1px solid var(--line); }
+  .app-bar-top::after, .app-bar-bottom::before { display: none; }
+}
+
+/* Surfaces: list rows sit flat, headline tiles sit higher. */
+.card { box-shadow: 0 1px 2px rgb(16 34 27 / 0.06); }
+.card-raised { box-shadow: 0 8px 20px -12px rgb(16 34 27 / 0.25), 0 1px 2px rgb(16 34 27 / 0.06); }
+/* Linked cards respond on press. */
+a.card { transition: transform 100ms ease-out, border-color 120ms ease; }
+a.card:active { transform: scale(0.98); }

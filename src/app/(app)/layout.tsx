@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { logOut } from '@/app/actions/auth.ts';
 import { Icon } from '@/components/Icon.tsx';
 import { BottomNav, TopNav, type NavItem } from '@/components/NavLinks.tsx';
+import { Toaster } from '@/components/Toast.tsx';
 import { requireUser } from '@/lib/server/dal.ts';
 import { homePathFor, ROLE_LABELS, type Role } from '@/lib/core/roles.ts';
 
@@ -30,7 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const items = NAV[user.role];
   return (
     <div className="min-h-screen pb-24 md:pb-10">
-      <header className="app-bar sticky top-0 z-10 border-b border-line">
+      <header className="app-bar app-bar-top sticky top-0 z-10">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
           <Link href={homePathFor(user.role)} className="flex items-center gap-2 font-bold">
             <span
@@ -45,7 +46,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
           <div className="ml-auto flex items-center gap-2">
             <Link
               href="/profile"
-              className="flex min-h-[48px] items-center gap-2 rounded-lg px-2 text-sm leading-tight hover:bg-canvas"
+              className="flex min-h-12 items-center gap-2 rounded-lg px-2 text-sm leading-tight hover:bg-canvas"
               aria-label={`Profile: ${user.fullName}, ${ROLE_LABELS[user.role]}`}
             >
               <Icon name="user" />
@@ -65,6 +66,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
       <BottomNav items={items} />
+      <Toaster />
     </div>
   );
 }

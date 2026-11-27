@@ -116,11 +116,11 @@ export function EditVisitForm({ visitId, today, initial }: Props) {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
+                <label className="flex min-h-12 items-center gap-2 text-sm font-semibold">
                   <input type="checkbox" className="h-5 w-5" checked={f.basis === 'confirmed'} onChange={(e) => patchFact(f.key, { basis: e.target.checked ? 'confirmed' : 'reported' })} />
                   Confirmed by me
                 </label>
-                <button type="button" className="btn btn-danger ml-auto min-h-[44px] px-3 text-sm" onClick={() => setFacts((fs) => fs.filter((x) => x.key !== f.key))} aria-label={`Remove item ${i + 1}`}>
+                <button type="button" className="btn btn-danger ml-auto min-h-12 px-3 text-sm" onClick={() => setFacts((fs) => fs.filter((x) => x.key !== f.key))} aria-label={`Remove item ${i + 1}`}>
                   <Icon name="trash" size={18} /> Remove
                 </button>
               </div>

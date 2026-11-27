@@ -20,7 +20,7 @@ export default async function DashboardPage() {
           <p className="text-muted">{formatLong(today)}</p>
           <h1 className="text-3xl font-bold">Hello, {firstName}</h1>
         </div>
-        <Link href="/visits/new" className="btn btn-primary min-h-[56px] px-6 text-lg">
+        <Link href="/visits/new" className="btn btn-primary min-h-14 px-6 text-lg">
           <Icon name="mic" size={26} /> Record a visit
         </Link>
       </div>

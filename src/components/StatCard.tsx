@@ -18,9 +18,9 @@ export function StatCard({ label, value, href, tone = 'neutral', hint }: { label
       {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
     </>
   );
-  if (!href) return <div className="card">{body}</div>;
+  if (!href) return <div className="card card-raised">{body}</div>;
   return (
-    <Link href={href} className="card block hover:border-brand">
+    <Link href={href} className="card card-raised block hover:border-brand">
       {body}
     </Link>
   );

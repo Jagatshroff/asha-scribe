@@ -134,11 +134,17 @@ export function DescribeStep({ language, onLanguage, text, onText, onVoiceUsed, 
         </p>
       )}
 
+      {text.trim().length > 0 && text.trim().length < 3 && (
+        <p id="continue-hint" className="field-hint">
+          Add a few more words to continue.
+        </p>
+      )}
       <button
         type="button"
         className="btn btn-primary btn-block sm:w-auto"
         onClick={onContinue}
         disabled={busy || listening || text.trim().length < 3}
+        aria-describedby={text.trim().length > 0 && text.trim().length < 3 ? 'continue-hint' : undefined}
       >
         {busy ? 'Reading the description…' : 'Continue to review'}
       </button>

@@ -157,7 +157,7 @@ export function AssignmentControls({
             {assignedHere.map((a) => (
               <li key={a.workerId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
                 <span>{name(workers, a.workerId)}</span>
-                <button type="button" className="btn btn-danger min-h-[44px] text-sm" disabled={pending} onClick={() => run(() => unassignSupervisor(a.supervisorId, a.workerId), 'Assignment removed.')}>
+                <button type="button" className="btn btn-danger min-h-12 text-sm" disabled={pending} onClick={() => run(() => unassignSupervisor(a.supervisorId, a.workerId), 'Assignment removed.')}>
                   Remove
                 </button>
               </li>
