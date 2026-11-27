@@ -177,3 +177,261 @@ export async function listFollowUps(filter: FollowUpFilter, limit = 200): Promis
     return r.rows.map(toFollowUp);
   });
 }
+
+// ---------------------------------------------------------------------------
+// Dashboards. Counts come from the rows the caller may see, so a worker's
+// numbers cover only their own records and a supervisor's only their
+// assigned workers.
+// ---------------------------------------------------------------------------
+
+function toSummary(row: Record<string, unknown>): VisitSummary {
+  return {
+    id: row.id as string,
+    patientName: row.patient_name as string,
+    visitDate: row.visit_date as string,
+    visitType: row.visit_type as VisitType,
+    pendingFollowUps: Number(row.pending ?? 0),
+    totalFollowUps: Number(row.total ?? 0),
+    createdAt: (row.created_at as Date).toISOString(),
+  };
+}
+
+const SUMMARY_SELECT = `
+  select v.id, v.patient_name, v.visit_date::text, v.visit_type, v.created_at,
+         count(fu.id) filter (where fu.status = 'pending') as pending, count(fu.id) as total
+    from visits v left join follow_ups fu on fu.visit_id = v.id`;
+
+export type WorkerDashboard = {
+  totalVisits: number;
+  visitsToday: number;
+  pending: number;
+  overdue: number;
+  completedToday: number;
+  upcoming: FollowUp[];
+  overdueItems: FollowUp[];
+  recentVisits: VisitSummary[];
+};
+
+export async function workerDashboard(): Promise<WorkerDashboard> {
+  return asUser(async (db) => {
+    const counts = await db.query(`
+      select
+        (select count(*) from visits) as total_visits,
+        (select count(*) from visits where visit_date = ${TODAY_SQL}) as visits_today,
+        (select count(*) from follow_ups where status = 'pending') as pending,
+        (select count(*) from follow_ups where status = 'pending' and due_date < ${TODAY_SQL}) as overdue,
+        (select count(*) from follow_ups
+          where status = 'completed' and (completed_at at time zone 'Asia/Kolkata')::date = ${TODAY_SQL}) as completed_today`);
+    const upcoming = await db.query(
+      `select ${FOLLOW_UP_COLUMNS} from follow_ups fu join visits v on v.id = fu.visit_id
+        where fu.status = 'pending' and fu.due_date between ${TODAY_SQL} and ${TODAY_SQL} + 7
+        order by fu.due_date, fu.created_at limit 8`,
+    );
+    const overdue = await db.query(
+      `select ${FOLLOW_UP_COLUMNS} from follow_ups fu join visits v on v.id = fu.visit_id
+        where fu.status = 'pending' and fu.due_date < ${TODAY_SQL}
+        order by fu.due_date limit 5`,
+    );
+    const recent = await db.query(`${SUMMARY_SELECT} group by v.id order by v.created_at desc limit 5`);
+    const c = counts.rows[0];
+    return {
+      totalVisits: Number(c.total_visits),
+      visitsToday: Number(c.visits_today),
+      pending: Number(c.pending),
+      overdue: Number(c.overdue),
+      completedToday: Number(c.completed_today),
+      upcoming: upcoming.rows.map(toFollowUp),
+      overdueItems: overdue.rows.map(toFollowUp),
+      recentVisits: recent.rows.map(toSummary),
+    };
+  });
+}
+
+export type DailySummary = {
+  date: CalendarDate;
+  visits: VisitSummary[];
+  completed: FollowUp[];
+  pendingNow: number;
+  upcoming: FollowUp[];
+  overdue: FollowUp[];
+};
+
+export async function dailySummary(date: CalendarDate): Promise<DailySummary> {
+  return asUser(async (db) => {
+    const visits = await db.query(`${SUMMARY_SELECT} where v.visit_date = $1 group by v.id order by v.created_at`, [date]);
+    const completed = await db.query(
+      `select ${FOLLOW_UP_COLUMNS} from follow_ups fu join visits v on v.id = fu.visit_id
+        where fu.status = 'completed' and (fu.completed_at at time zone 'Asia/Kolkata')::date = $1
+        order by fu.completed_at`,
+      [date],
+    );
+    const pending = await db.query(`select count(*) as n from follow_ups where status = 'pending'`);
+    const upcoming = await db.query(
+      `select ${FOLLOW_UP_COLUMNS} from follow_ups fu join visits v on v.id = fu.visit_id
+        where fu.status = 'pending' and fu.due_date > $1::date and fu.due_date <= $1::date + 7
+        order by fu.due_date limit 10`,
+      [date],
+    );
+    const overdue = await db.query(
+      `select ${FOLLOW_UP_COLUMNS} from follow_ups fu join visits v on v.id = fu.visit_id
+        where fu.status = 'pending' and fu.due_date < ${TODAY_SQL}
+        order by fu.due_date limit 10`,
+    );
+    return {
+      date,
+      visits: visits.rows.map(toSummary),
+      completed: completed.rows.map(toFollowUp),
+      pendingNow: Number(pending.rows[0].n),
+      upcoming: upcoming.rows.map(toFollowUp),
+      overdue: overdue.rows.map(toFollowUp),
+    };
+  });
+}
+
+// ---- supervisor ---------------------------------------------------------------
+
+export type WorkerStats = {
+  id: string;
+  fullName: string;
+  email: string;
+  totalVisits: number;
+  visitsLast7: number;
+  pending: number;
+  overdue: number;
+  lastVisit: CalendarDate | null;
+};
+
+export async function supervisorOverview(): Promise<{ workers: WorkerStats[]; overdue: (FollowUp & { workerName: string })[] }> {
+  return asUser(async (db) => {
+    // Row level security returns only the workers assigned to this supervisor.
+    const workers = await db.query(`
+      select u.id, u.full_name, u.email,
+             (select count(*) from visits v where v.worker_id = u.id) as total_visits,
+             (select count(*) from visits v where v.worker_id = u.id and v.visit_date > ${TODAY_SQL} - 7) as visits_last7,
+             (select count(*) from follow_ups f where f.worker_id = u.id and f.status = 'pending') as pending,
+             (select count(*) from follow_ups f where f.worker_id = u.id and f.status = 'pending'
+                and f.due_date < ${TODAY_SQL}) as overdue,
+             (select max(v.visit_date)::text from visits v where v.worker_id = u.id) as last_visit
+        from users u
+       where u.role = 'asha_worker'
+       order by u.full_name`);
+    const overdue = await db.query(
+      `select ${FOLLOW_UP_COLUMNS}, u.full_name as worker_name
+         from follow_ups fu join visits v on v.id = fu.visit_id join users u on u.id = fu.worker_id
+        where fu.status = 'pending' and fu.due_date < ${TODAY_SQL}
+        order by fu.due_date limit 20`,
+    );
+    return {
+      workers: workers.rows.map((r) => ({
+        id: r.id,
+        fullName: r.full_name,
+        email: r.email,
+        totalVisits: Number(r.total_visits),
+        visitsLast7: Number(r.visits_last7),
+        pending: Number(r.pending),
+        overdue: Number(r.overdue),
+        lastVisit: r.last_visit ?? null,
+      })),
+      overdue: overdue.rows.map((r) => ({ ...toFollowUp(r), workerName: r.worker_name })),
+    };
+  });
+}
+
+export async function supervisorWorker(workerId: string): Promise<{
+  worker: { id: string; fullName: string; email: string };
+  visits: VisitSummary[];
+  pending: FollowUp[];
+} | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(workerId)) return null;
+  return asUser(async (db) => {
+    const u = await db.query(`select id, full_name, email from users where id = $1 and role = 'asha_worker'`, [workerId]);
+    const w = u.rows[0];
+    if (!w) return null;
+    const visits = await db.query(
+      `${SUMMARY_SELECT} where v.worker_id = $1 group by v.id order by v.visit_date desc, v.created_at desc limit 50`,
+      [workerId],
+    );
+    const pending = await db.query(
+      `select ${FOLLOW_UP_COLUMNS} from follow_ups fu join visits v on v.id = fu.visit_id
+        where fu.worker_id = $1 and fu.status = 'pending'
+        order by fu.due_date nulls last limit 50`,
+      [workerId],
+    );
+    return {
+      worker: { id: w.id, fullName: w.full_name, email: w.email },
+      visits: visits.rows.map(toSummary),
+      pending: pending.rows.map(toFollowUp),
+    };
+  });
+}
+
+// ---- admin ----------------------------------------------------------------------
+
+export type AdminUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  role: 'asha_worker' | 'supervisor' | 'admin';
+  isActive: boolean;
+  createdAt: string;
+};
+
+export type AdminOverview = {
+  stats: {
+    workers: number;
+    supervisors: number;
+    admins: number;
+    inactiveUsers: number;
+    totalVisits: number;
+    pendingFollowUps: number;
+    completedFollowUps: number;
+  };
+  users: AdminUser[];
+  assignments: Array<{ supervisorId: string; workerId: string }>;
+  audit: Array<{ id: string; action: string; entityType: string; actorName: string | null; createdAt: string }>;
+};
+
+// Admins manage accounts and see counts. Visit contents are not available to
+// them: the database has no policy that lets an admin read a visit row.
+export async function adminOverview(): Promise<AdminOverview> {
+  return asUser(async (db) => {
+    const s = await db.query('select * from admin_system_stats()');
+    const users = await db.query(
+      `select id, email, full_name, role, is_active, created_at from users order by role, full_name`,
+    );
+    const assignments = await db.query(`select supervisor_id, worker_id from supervisor_assignments`);
+    const audit = await db.query(
+      `select a.id::text, a.action, a.entity_type, a.created_at, u.full_name as actor_name
+         from audit_events a left join users u on u.id = a.actor_id
+        order by a.created_at desc limit 25`,
+    );
+    const st = s.rows[0];
+    return {
+      stats: {
+        workers: Number(st.workers),
+        supervisors: Number(st.supervisors),
+        admins: Number(st.admins),
+        inactiveUsers: Number(st.inactive_users),
+        totalVisits: Number(st.total_visits),
+        pendingFollowUps: Number(st.pending_follow_ups),
+        completedFollowUps: Number(st.completed_follow_ups),
+      },
+      users: users.rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        fullName: r.full_name,
+        role: r.role,
+        isActive: r.is_active,
+        createdAt: r.created_at.toISOString(),
+      })),
+      assignments: assignments.rows.map((r) => ({ supervisorId: r.supervisor_id, workerId: r.worker_id })),
+      audit: audit.rows.map((r) => ({
+        id: r.id,
+        action: r.action,
+        entityType: r.entity_type,
+        actorName: r.actor_name ?? null,
+        createdAt: r.created_at.toISOString(),
+      })),
+    };
+  });
+}
