@@ -1,0 +1,43 @@
+import { useEffect } from 'react';
+import { router, Stack, useSegments } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth } from '../lib/auth';
+import { color } from '../theme';
+
+// Sends a signed-out person to sign-in from any screen, including a
+// deep link or a reload, once the saved session has been checked.
+function SignedOutRedirect() {
+  const { ready, user } = useAuth();
+  const segments = useSegments();
+  const first = segments[0] as string | undefined;
+  useEffect(() => {
+    if (ready && !user && first && first !== 'login') router.replace('/login');
+  }, [ready, user, first]);
+  return null;
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <StatusBar style="dark" />
+        <SignedOutRedirect />
+        <Stack
+          screenOptions={{
+            headerTintColor: color.brandStrong,
+            headerStyle: { backgroundColor: color.canvas },
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: color.canvas },
+          }}
+        >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="review" options={{ title: 'Review and save' }} />
+          <Stack.Screen name="visit/[id]" options={{ title: 'Visit' }} />
+        </Stack>
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}

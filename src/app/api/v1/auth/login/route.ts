@@ -3,10 +3,7 @@ import { fail, json, preflight, readJson } from '@/lib/server/api.ts';
 import { withSession } from '@/lib/server/db.ts';
 import { hashToken, newSessionToken, sessionTtlHours } from '@/lib/server/session.ts';
 import { loginSchema } from '@/lib/core/auth-schemas.ts';
-import { RateLimiter } from '@/lib/core/rate-limit.ts';
-
-const perEmail = new RateLimiter(5, 15 * 60_000);
-const perClient = new RateLimiter(20, 15 * 60_000);
+import { clientKeyFrom, loginGuard, trustProxy } from '@/lib/core/login-guard.ts';
 
 export const OPTIONS = preflight;
 
@@ -17,10 +14,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return fail(req, 400, 'Enter your email and password.');
   const { email, password } = parsed.data;
 
-  const ip = (req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'local').trim();
-  if (!perEmail.attempt(`e:${email}`) || !perClient.attempt(`c:${ip}`)) {
-    return fail(req, 429, 'Too many sign-in attempts. Try again in 15 minutes.');
-  }
+  const ip = clientKeyFrom((n) => req.headers.get(n), trustProxy());
+  const wait = loginGuard.check(email, ip);
+  if (wait > 0) return fail(req, 429, `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`);
 
   const token = newSessionToken();
   const tokenHash = hashToken(token);
@@ -40,7 +36,7 @@ export async function POST(req: NextRequest) {
       return u.rows[0] ?? null;
     });
     if (!result) return fail(req, 401, 'The email or password is incorrect.');
-    perEmail.reset(`e:${email}`);
+    loginGuard.succeeded(email, ip);
     return json(req, {
       token,
       expiresInHours: sessionTtlHours(),

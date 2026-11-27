@@ -13,6 +13,7 @@ import {
 } from '@/lib/server/session.ts';
 import { fieldErrors, loginSchema, signupSchema, type FieldErrors } from '@/lib/core/auth-schemas.ts';
 import { RateLimiter } from '@/lib/core/rate-limit.ts';
+import { clientKeyFrom, loginGuard, trustProxy } from '@/lib/core/login-guard.ts';
 import { homePathFor, isRole } from '@/lib/core/roles.ts';
 
 export type AuthFormState = {
@@ -22,12 +23,13 @@ export type AuthFormState = {
 };
 
 // 5 attempts per email and 20 per client address, each per 15 minutes.
-const perEmail = new RateLimiter(5, 15 * 60_000);
-const perClient = new RateLimiter(20, 15 * 60_000);
+// Sign-ups per device; without a trusted proxy all clients share one key.
+const signups = new RateLimiter(20, 15 * 60_000);
+const sharedSignups = new RateLimiter(100, 15 * 60_000);
 
 async function clientKey(): Promise<string> {
   const h = await headers();
-  return (h.get('x-forwarded-for')?.split(',')[0] ?? h.get('x-real-ip') ?? 'local').trim();
+  return clientKeyFrom((n) => h.get(n), trustProxy());
 }
 
 function safeNext(value: FormDataEntryValue | null): string | null {
@@ -64,8 +66,8 @@ export async function logIn(_prev: AuthFormState, formData: FormData): Promise<A
 
   const { email, password } = parsed.data;
   const ip = await clientKey();
-  if (!perEmail.attempt(`e:${email}`) || !perClient.attempt(`c:${ip}`)) {
-    const wait = Math.max(perEmail.retryAfterSeconds(`e:${email}`), perClient.retryAfterSeconds(`c:${ip}`));
+  const wait = loginGuard.check(email, ip);
+  if (wait > 0) {
     return {
       message: `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`,
       values: { email },
@@ -82,7 +84,7 @@ export async function logIn(_prev: AuthFormState, formData: FormData): Promise<A
     // One message for wrong email and wrong password, so accounts cannot be probed.
     return { message: 'The email or password is incorrect.', values: { email } };
   }
-  perEmail.reset(`e:${email}`);
+  loginGuard.succeeded(email, ip);
 
   const next = safeNext(formData.get('next'));
   redirect(next ?? (isRole(session.role) ? homePathFor(session.role) : '/dashboard'));
@@ -100,7 +102,7 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values: keep };
 
   const ip = await clientKey();
-  if (!perClient.attempt(`c:${ip}`)) {
+  if (!(ip === 'direct' ? sharedSignups : signups).attempt(ip)) {
     return { message: 'Too many attempts from this device. Try again later.', values: keep };
   }
 

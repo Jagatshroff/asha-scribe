@@ -7,3 +7,4 @@ node_modules
 coverage
 *.log
 tests/e2e
+mobile
