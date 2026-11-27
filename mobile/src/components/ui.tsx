@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, TOUCH, type } from '../theme';
+import { Ambient, Glass } from './Glass';
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
+      <Ambient />
       {scroll ? (
-        <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
           {children}
         </ScrollView>
       ) : (
@@ -109,7 +111,47 @@ export function Notice({ text, tone = 'warn' }: { text: string; tone?: 'warn' | 
 }
 
 // Choice chips for a small fixed set (language, visit type, dates).
-export function Chips<T extends string>({ options, value, onChange, label }: { options: Array<{ value: T; label: string }>; value: T | ''; onChange: (v: T) => void; label: string }) {
+export function Chips<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  segmented,
+}: {
+  options: Array<{ value: T; label: string }>;
+  value: T | '';
+  onChange: (v: T) => void;
+  label: string;
+  segmented?: boolean;
+}) {
+  if (segmented) {
+    // A short, fixed set (2–4 options) shown as a glass segmented control.
+    return (
+      <View style={{ gap: 6 }}>
+        <Text style={type.label}>{label}</Text>
+        <Glass radius={16} style={s.segment}>
+          <View style={{ flexDirection: 'row' }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+            {options.map((o) => {
+              const on = o.value === value;
+              return (
+                <Pressable
+                  key={o.value}
+                  onPress={() => onChange(o.value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  style={({ pressed }) => [s.seg, on && s.segOn, pressed && { transform: [{ scale: 0.96 }] }]}
+                >
+                  <Text style={[s.segText, on && { color: '#fff' }]} numberOfLines={1}>
+                    {o.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Glass>
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 6 }}>
       <Text style={type.label}>{label}</Text>
@@ -135,7 +177,8 @@ export function Chips<T extends string>({ options, value, onChange, label }: { o
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.canvas },
-  screen: { padding: 16, gap: 16, paddingBottom: 40 },
+  // Bottom room so the last item can scroll clear of the floating tab bar.
+  screen: { padding: 16, gap: 16, paddingBottom: 120 },
   btn: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 2, borderColor: 'transparent' },
   big: { minHeight: 56 },
   primary: { backgroundColor: color.brand },
@@ -157,5 +200,9 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 2, borderColor: color.line, backgroundColor: color.surface },
   chipOn: { backgroundColor: color.brand, borderColor: color.brand },
+  segment: { padding: 4 },
+  seg: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segOn: { backgroundColor: color.brand, shadowColor: '#10221b', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  segText: { fontSize: 15, fontWeight: '600', color: color.brandStrong },
   chipText: { fontSize: 16, fontWeight: '600', color: color.brandStrong },
 });

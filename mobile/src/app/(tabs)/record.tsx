@@ -39,6 +39,7 @@ export default function Record() {
 
       <Chips
         label="Language you will speak"
+        segmented
         value={language}
         onChange={setLanguage}
         options={(Object.keys(LANGUAGE_LABELS) as Language[]).map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}

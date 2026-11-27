@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { router, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -29,6 +30,10 @@ export default function RootLayout() {
             headerStyle: { backgroundColor: color.canvas },
             headerShadowVisible: false,
             contentStyle: { backgroundColor: color.canvas },
+            // iOS: the system's translucent material under the title.
+            ...(Platform.OS === 'ios'
+              ? { headerTransparent: true, headerBlurEffect: 'systemChromeMaterialLight' as const, headerLargeTitleShadowVisible: false }
+              : {}),
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />

@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '../lib/auth';
 import type { FollowUp } from '../lib/types';
 import { color, type } from '../theme';
+import { Glass } from './Glass';
 import { Button, Card, Pill } from './ui';
 
 // One follow-up. Mark done gives a haptic tap and reports back so the screen
@@ -62,14 +63,13 @@ export function FollowUpItem({
 export function UndoBanner({ item, onUndo }: { item: FollowUp | null; onUndo: () => void }) {
   if (!item) return null;
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: color.ink, borderRadius: 14, paddingLeft: 16, paddingRight: 6 }}
-    >
-      <Text style={{ flex: 1, color: '#fff', fontWeight: '600', fontSize: 16 }}>Task marked done.</Text>
+    <Glass radius={18} tint="rgba(16,34,27,0.82)" style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6 }}>
+      <View accessibilityLiveRegion="polite" style={{ flex: 1 }}>
+        <Text style={{ color: '#fff', fontWeight: '600', fontSize: 16 }}>Task marked done.</Text>
+      </View>
       <Pressable accessibilityRole="button" onPress={onUndo} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 }}>
         <Text style={{ color: '#9fe3c6', fontWeight: '700', fontSize: 16 }}>Undo</Text>
       </Pressable>
-    </View>
+    </Glass>
   );
 }

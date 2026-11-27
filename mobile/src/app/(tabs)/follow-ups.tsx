@@ -18,6 +18,7 @@ export default function FollowUps() {
       <Text style={type.largeTitle}>Follow-ups</Text>
       <Chips
         label="Show"
+        segmented
         value={status}
         onChange={setStatus}
         options={[
