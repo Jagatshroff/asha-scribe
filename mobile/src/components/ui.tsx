@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, TOUCH, type } from '../theme';
 import { Ambient, Glass } from './Glass';
@@ -10,10 +11,12 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       <Ambient />
       {scroll ? (
         <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
-          {children}
+          <View style={s.column}>{children}</View>
         </ScrollView>
       ) : (
-        <View style={s.screen}>{children}</View>
+        <View style={s.screen}>
+          <View style={s.column}>{children}</View>
+        </View>
       )}
     </SafeAreaView>
   );
@@ -43,6 +46,7 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      android_ripple={{ color: variant === 'primary' ? 'rgba(255,255,255,0.25)' : color.brandSoft }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled }}
@@ -124,7 +128,10 @@ export function Chips<T extends string>({
   label: string;
   segmented?: boolean;
 }) {
-  if (segmented) {
+  // Large text sizes do not fit one row, so the control falls back to
+  // wrapping chips instead of truncating labels.
+  const { fontScale } = useWindowDimensions();
+  if (segmented && fontScale <= 1.3) {
     // A short, fixed set (2–4 options) shown as a glass segmented control.
     return (
       <View style={{ gap: 6 }}>
@@ -137,6 +144,7 @@ export function Chips<T extends string>({
                 <Pressable
                   key={o.value}
                   onPress={() => onChange(o.value)}
+                  android_ripple={{ color: color.brandSoft, borderless: false }}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   style={({ pressed }) => [s.seg, on && s.segOn, pressed && { transform: [{ scale: 0.96 }] }]}
@@ -162,6 +170,7 @@ export function Chips<T extends string>({
             <Pressable
               key={o.value}
               onPress={() => onChange(o.value)}
+              android_ripple={{ color: color.brandSoft }}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               style={({ pressed }) => [s.chip, on && s.chipOn, pressed && { transform: [{ scale: 0.97 }] }]}
@@ -177,8 +186,11 @@ export function Chips<T extends string>({
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.canvas },
-  // Bottom room so the last item can scroll clear of the floating tab bar.
-  screen: { padding: 16, gap: 16, paddingBottom: 120 },
+  // Web: room to scroll clear of the floating tab bar. iOS and Android get
+  // their bottom inset from the system tab bar.
+  screen: { padding: 16, paddingBottom: Platform.OS === 'web' ? 120 : 32 },
+  // Readable line length on tablets, unfolded foldables and landscape.
+  column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 16 },
   btn: { minHeight: TOUCH, borderRadius: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 2, borderColor: 'transparent' },
   big: { minHeight: 56 },
   primary: { backgroundColor: color.brand },
@@ -204,5 +216,53 @@ const s = StyleSheet.create({
   seg: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   segOn: { backgroundColor: color.brand, shadowColor: '#10221b', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   segText: { fontSize: 15, fontWeight: '600', color: color.brandStrong },
+  bone: { height: 14, borderRadius: 7, backgroundColor: color.line },
   chipText: { fontSize: 16, fontWeight: '600', color: color.brandStrong },
 });
+
+// Placeholder blocks shown while a screen loads.
+export function Skeleton({ rows = 3 }: { rows?: number }) {
+  const pulse = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(pulse, { toValue: 0.5, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return (
+    <View accessible accessibilityLabel="Loading" accessibilityRole="progressbar" style={{ gap: 12 }}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Animated.View key={i} style={[s.card, { opacity: pulse, height: 104 }]}>
+          <View style={[s.bone, { width: '60%' }]} />
+          <View style={[s.bone, { width: '35%' }]} />
+        </Animated.View>
+      ))}
+    </View>
+  );
+}
+
+// Offline or server error, with a way to try again.
+export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Card>
+      <Text style={type.title}>Could not load this</Text>
+      <Text style={type.body}>{message}</Text>
+      <Button label="Try again" variant="secondary" onPress={onRetry} />
+    </Card>
+  );
+}
+
+// Nothing to show yet, with the next step.
+export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+  return (
+    <Card>
+      <Text style={type.title}>{title}</Text>
+      <Text style={type.muted}>{text}</Text>
+      {action}
+    </Card>
+  );
+}

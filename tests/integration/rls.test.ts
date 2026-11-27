@@ -197,3 +197,34 @@ describe('audit trail', () => {
     assert.ok(!JSON.stringify(r.rows).includes('Test patient'));
   });
 });
+
+describe('account deletion', () => {
+  test('a worker deletes their own account; identity is erased, sessions end, records stay', async () => {
+    const w = await register('deleter');
+    await insertVisit(w);
+    const total = async () => Number((await q<{ total_visits: string }>(admin, 'select total_visits from admin_system_stats()')).rows[0]!.total_visits);
+    const before = await total();
+    await denied(q(w, "select account_delete_self('wrong-password')"), /wrong_password/);
+    await q(w, "select account_delete_self('integration-pass-1')");
+    // The token no longer identifies anyone.
+    const me = await q<{ id: string | null }>(w, 'select app_current_user_id() as id');
+    assert.equal(me.rows[0]!.id, null);
+    const u = await q<{ email: string; full_name: string; is_active: boolean }>(admin, 'select email, full_name, is_active from users where id = $1', [w.id]);
+    assert.equal(u.rows[0]!.full_name, 'Deleted user');
+    assert.match(u.rows[0]!.email, /^deleted-.*@deleted\.invalid$/);
+    assert.equal(u.rows[0]!.is_active, false);
+    // The old password no longer signs in.
+    const again = await q<{ id: string | null }>(null, "select auth_login($1, 'integration-pass-1', $2, 12) as id", [`deleter.${run}@it.asha-scribe.test`, randomBytes(32)]);
+    assert.equal(again.rows[0]!.id, null);
+    // Admins never see patient records, so retention is checked by count.
+    assert.equal(await total(), before);
+  });
+
+  test('an administrator cannot delete their own account', async () => {
+    await denied(q(admin, "select account_delete_self('demo-admin-pass')"), /admin_cannot_self_delete/);
+  });
+
+  test('a signed-out caller cannot delete anything', async () => {
+    await denied(q(null, "select account_delete_self('x')"), /not_signed_in/);
+  });
+});

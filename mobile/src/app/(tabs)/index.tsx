@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FollowUpItem, UndoBanner } from '../../components/FollowUpItem';
-import { Button, Card, Notice, Screen } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorState, Screen, Skeleton } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import type { Dashboard } from '../../lib/types';
 import { VISIT_TYPE_LABELS } from '../../lib/types';
@@ -19,25 +19,23 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
 }
 
 export default function Home() {
-  const { user, signOut } = useAuth();
-  const { data, error, reload } = useLoad<Dashboard>('/dashboard');
+  const { user } = useAuth();
+  const { data, error, loading, reload } = useLoad<Dashboard>('/dashboard');
   const { last, onChanged, undo } = useUndo(reload);
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={type.muted}>{data?.today ?? ''}</Text>
-          <Text style={type.largeTitle}>Hello, {user?.fullName.split(' ')[0]}</Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Sign out" onPress={signOut} style={{ minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="log-out-outline" size={26} color={color.brandStrong} />
-        </Pressable>
+      <View>
+        <Text style={type.muted}>{data?.today ?? ''}</Text>
+        <Text style={type.largeTitle} accessibilityRole="header">
+          Hello, {user?.fullName.split(' ')[0]}
+        </Text>
       </View>
 
       <Button label="Record a visit" big icon={<Ionicons name="mic" size={24} color="#fff" />} onPress={() => router.push('/(tabs)/record')} />
 
-      {error ? <Notice text={error} tone="danger" /> : null}
+      {error && !data ? <ErrorState message={error} onRetry={reload} /> : null}
+      {loading && !data && !error ? <Skeleton rows={4} /> : null}
       <UndoBanner item={last} onUndo={undo} />
 
       {data ? (
@@ -70,7 +68,7 @@ export default function Home() {
           <View style={{ gap: 10 }}>
             <Text style={type.title}>Recent visits</Text>
             {data.recentVisits.length === 0 ? (
-              <Text style={type.muted}>No visits yet. Tap “Record a visit” to start.</Text>
+              <EmptyState title="No visits yet" text="Your saved visits appear here." />
             ) : (
               data.recentVisits.map((v) => (
                 <Pressable key={v.id} accessibilityRole="link" onPress={() => router.push(`/visit/${v.id}`)} style={({ pressed }) => pressed && { transform: [{ scale: 0.98 }] }}>

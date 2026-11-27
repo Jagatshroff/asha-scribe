@@ -1,20 +1,21 @@
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { FollowUpItem, UndoBanner } from '../../components/FollowUpItem';
-import { Card, Notice, Pill, Screen } from '../../components/ui';
+import { Card, ErrorState, Pill, Screen, Skeleton } from '../../components/ui';
 import { VISIT_TYPE_LABELS, type VisitDetail } from '../../lib/types';
 import { useLoad, useUndo } from '../../lib/useLoad';
 import { type } from '../../theme';
 
 export default function Visit() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, reload } = useLoad<{ visit: VisitDetail }>(`/visits/${encodeURIComponent(id)}`);
+  const { data, error, loading, reload } = useLoad<{ visit: VisitDetail }>(`/visits/${encodeURIComponent(id)}`);
   const { last, onChanged, undo } = useUndo(reload);
   const v = data?.visit;
 
   return (
     <Screen>
-      {error ? <Notice text={error} tone="danger" /> : null}
+      {error && !data ? <ErrorState message={error} onRetry={reload} /> : null}
+      {loading && !data && !error ? <Skeleton rows={2} /> : null}
       {v ? (
         <>
           <View>

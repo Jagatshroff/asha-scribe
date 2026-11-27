@@ -1,66 +1,45 @@
-import { Tabs } from 'expo-router';
-import { Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Glass } from '../../components/Glass';
-import { Button, Card, Screen } from '../../components/ui';
+import { NativeTabs } from 'expo-router/native-tabs';
+import { NotAWorker } from '../../components/NotAWorker';
 import { useAuth } from '../../lib/auth';
-import { color, type } from '../../theme';
+import { color } from '../../theme';
 
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
-const icon = (name: IconName) => ({ focused }: { focused: boolean }) => <Ionicons name={name} size={24} color={focused ? color.brandStrong : color.muted} />;
-
+// iOS and Android: the system tab bars.
+// - iOS 26+: Liquid Glass tab bar that shrinks while scrolling down.
+// - Android: Material 3 navigation bar with the active indicator pill.
+// Web uses _layout.web.tsx.
 export default function TabsLayout() {
-  const { user, signOut } = useAuth();
-  const insets = useSafeAreaInsets();
-
-  // The phone app covers the ASHA worker's daily work only.
-  if (user && user.role !== 'asha_worker') {
-    return (
-      <Screen>
-        <Card>
-          <Text style={type.title}>Use the web app for this account</Text>
-          <Text style={type.body}>
-            {user.fullName}, the phone app is for ASHA workers. Supervisor and administrator screens are in the ASHA Scribe web
-            app.
-          </Text>
-          <Button label="Sign out" variant="secondary" onPress={signOut} />
-        </Card>
-      </Screen>
-    );
-  }
+  const { user } = useAuth();
+  if (user && user.role !== 'asha_worker') return <NotAWorker />;
 
   return (
-    <View style={{ flex: 1 }}>
-      <Tabs
-        safeAreaInsets={{ bottom: 0 }}
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: color.brandStrong,
-          tabBarInactiveTintColor: color.muted,
-          tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
-          // A floating glass capsule above the content, as on iOS 26.
-          tabBarStyle: {
-            position: 'absolute',
-            marginHorizontal: 16,
-            bottom: Math.max(insets.bottom, 12),
-            height: 66,
-            paddingTop: 6,
-            paddingBottom: 8,
-            borderRadius: 33,
-            borderTopWidth: 0,
-            backgroundColor: 'transparent',
-            elevation: 0,
-          },
-          tabBarBackground: () => <Glass radius={33} interactive tint="rgba(255,255,255,0.82)" style={StyleSheet.absoluteFill} />,
-        }}
-      >
-        <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('home-outline') }} />
-        <Tabs.Screen name="record" options={{ title: 'Record', tabBarIcon: icon('mic-outline') }} />
-        <Tabs.Screen name="visits" options={{ title: 'Visits', tabBarIcon: icon('list-outline') }} />
-        <Tabs.Screen name="follow-ups" options={{ title: 'Follow-ups', tabBarIcon: icon('checkmark-done-outline') }} />
-      </Tabs>
-    </View>
+    <NativeTabs
+      tintColor={color.brandStrong}
+      minimizeBehavior="onScrollDown"
+      labelVisibilityMode="labeled"
+      indicatorColor={color.brandSoft}
+      rippleColor={color.brandSoft}
+      labelStyle={{ default: { color: color.muted }, selected: { color: color.brandStrong } }}
+    >
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="record">
+        <NativeTabs.Trigger.Icon sf={{ default: 'mic', selected: 'mic.fill' }} md="mic" />
+        <NativeTabs.Trigger.Label>Record</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="visits">
+        <NativeTabs.Trigger.Icon sf="list.bullet" md="list" />
+        <NativeTabs.Trigger.Label>Visits</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="follow-ups">
+        <NativeTabs.Trigger.Icon sf={{ default: 'checklist', selected: 'checklist.checked' }} md="task_alt" />
+        <NativeTabs.Trigger.Label>Follow-ups</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="account">
+        <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
+        <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, Linking } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Field, Notice, Screen } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -57,6 +57,16 @@ export default function Login() {
         <Button label={busy ? 'Signing in…' : 'Sign in'} onPress={submit} disabled={busy} big />
       </Card>
       <Text style={[type.muted, { textAlign: 'center' }]}>Prototype. Use synthetic data only, never real patient details.</Text>
+      <Text style={[type.muted, { textAlign: 'center' }]}>
+        Accounts are issued by your health programme.{' '}
+        <Text
+          accessibilityRole="link"
+          onPress={() => Linking.openURL(`${server.trim().replace(/\/+$/, '')}/privacy`)}
+          style={{ color: color.brandStrong, fontWeight: '600', textDecorationLine: 'underline' }}
+        >
+          Privacy policy
+        </Text>
+      </Text>
     </Screen>
   );
 }
