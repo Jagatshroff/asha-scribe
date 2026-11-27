@@ -58,6 +58,9 @@ h1, h2, h3 {
   text-wrap: balance;
   line-height: 1.25;
 }
+/* Tracking tightens as type grows; body text stays at 0. */
+h1 { letter-spacing: -0.02em; line-height: 1.15; }
+h2 { letter-spacing: -0.01em; }
 
 :focus-visible {
   outline: 3px solid var(--focus);
@@ -67,8 +70,25 @@ h1, h2, h3 {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    /* Without this, an infinite pulse at 0.01ms becomes a rapid flicker. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .animate-pulse { animation: none; }
+}
+
+/* Floating bars: translucent, content scrolls under them. */
+.app-bar {
+  background: rgb(255 255 255 / 0.9);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-bar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  :root { --line: #6b8478; }
+  .app-bar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Shared components. Every interactive control is at least 48px tall. */
@@ -84,18 +104,23 @@ h1, h2, h3 {
   border: 2px solid transparent;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 100ms ease-out;
 }
+/* Feedback on press, not on release. */
+.btn:active:not(:disabled) { transform: scale(0.97); }
 .btn:disabled, .btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
 .btn-primary { background: var(--brand); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--brand-strong); }
 .btn-secondary { background: var(--surface); color: var(--brand-strong); border-color: var(--line); }
-.btn-secondary:hover:not(:disabled) { border-color: var(--brand); }
 .btn-danger { background: var(--surface); color: var(--danger); border-color: #f1b7b1; }
-.btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
+/* Hover only where a pointer can hover, so taps don't leave sticky fills. */
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) { background: var(--brand-strong); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--brand); }
+  .btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
+}
 .btn-block { width: 100%; }
 
 .card {

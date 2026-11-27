@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const items = NAV[user.role];
   return (
     <div className="min-h-screen pb-24 md:pb-10">
-      <header className="sticky top-0 z-10 border-b border-line bg-surface">
+      <header className="app-bar sticky top-0 z-10 border-b border-line">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
           <Link href={homePathFor(user.role)} className="flex items-center gap-2 font-bold">
             <span

@@ -41,7 +41,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface md:hidden"
+      className="app-bar fixed inset-x-0 bottom-0 z-20 border-t border-line md:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <ul className="mx-auto flex max-w-xl">
@@ -52,8 +52,8 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
-                  active ? 'text-brand-strong' : 'text-muted'
+                className={`relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+                  active ? "text-brand-strong after:absolute after:inset-x-6 after:top-0 after:h-[3px] after:rounded-b after:bg-brand after:content-['']" : 'text-muted'
                 }`}
               >
                 <Icon name={item.icon} />

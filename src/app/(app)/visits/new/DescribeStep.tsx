@@ -78,7 +78,7 @@ export function DescribeStep({ language, onLanguage, text, onText, onVoiceUsed, 
           disabled={!canUseMic || speech.status === 'processing'}
           aria-pressed={listening}
           aria-label={listening ? 'Stop recording' : 'Start recording'}
-          className={`flex h-28 w-28 items-center justify-center rounded-full text-white shadow-md transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`flex h-28 w-28 items-center justify-center rounded-full text-white shadow-md transition-[transform,background-color] duration-100 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 ${
             listening ? 'bg-danger' : 'bg-brand hover:bg-brand-strong'
           }`}
         >
