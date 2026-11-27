@@ -29,7 +29,9 @@ export async function currentTokenHashHex(): Promise<string | null> {
 export async function setSessionCookie(token: string): Promise<void> {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    // Browsers drop Secure cookies on plain http (except localhost), so a
+    // deployment served over http must set COOKIE_SECURE=false to sign in.
+    secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
     maxAge: sessionTtlHours() * 3600,

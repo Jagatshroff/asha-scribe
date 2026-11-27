@@ -41,7 +41,22 @@ Reminders are shown inside the app. ASHA Scribe does **not** send SMS, WhatsApp 
 - `pg` for database access, `zod` for validation
 - Node's built-in test runner; Playwright for optional end-to-end tests
 
-## Run it locally
+## Run with Docker (one command)
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:3000 and sign in with a demo account below.
+
+- No API keys and no `.env` file are needed. Every setting has a local default in `docker-compose.yml`;
+  override any of them with a `.env` file (see `.env.example`).
+- On first start the database container creates the roles, applies the migrations with row level security, and
+  loads the synthetic demo data. To start fresh: `docker compose down -v`.
+- Served over plain http from another machine? That works: compose sets `COOKIE_SECURE=false`. Set it to `true`
+  when the app is behind https.
+
+## Run it locally (without Docker)
 
 ### Prerequisites
 
@@ -149,7 +164,7 @@ tests/                unit, integration, end-to-end
   audio to its own speech service to produce text. Hindi and Kannada recognition depends on the browser. Voice
   was checked in an automated browser without a microphone; a real spoken recording must be tried on a phone.
 - **Online only.** There is no offline mode.
-- **Not deployed.** The app runs locally; no hosting was set up.
+- **Not deployed to a public host.** It runs locally or with `docker compose up`.
 - **Sign-in rate limiting is per server process.** Several server instances would need a shared store.
 - **No script Content-Security-Policy yet**, only `frame-ancestors 'none'`.
 - **Visit edits are logged, but not field by field.**
