@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 // Optimistic check only: a request with no session cookie is sent to the
 // login page. Whether the cookie is valid, and what the user may do, is
 // decided in the data access layer and again by database row level security.
-const PUBLIC_PATHS = ['/login', '/signup', '/auth/expired', '/privacy'];
+// /api/v1 authenticates every request itself with a bearer token.
+const PUBLIC_PATHS = ['/login', '/signup', '/auth/expired', '/privacy', '/api/v1'];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

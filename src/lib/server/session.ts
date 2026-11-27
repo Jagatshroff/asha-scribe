@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 export const SESSION_COOKIE = 'asha_session';
 
@@ -18,9 +18,18 @@ export function hashToken(token: string): Buffer {
   return createHash('sha256').update(token, 'utf8').digest();
 }
 
+// The session token from `Authorization: Bearer` (the phone app), or null.
+export async function bearerToken(): Promise<string | null> {
+  const auth = (await headers()).get('authorization');
+  const m = auth ? /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(auth) : null;
+  return m?.[1] ?? null;
+}
+
 // The hex form the database expects in app.session, or null for no session.
+// A bearer token (phone app) takes precedence over the cookie (web app); both
+// map to the same database session rows and row level security.
 export async function currentTokenHashHex(): Promise<string | null> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const token = (await bearerToken()) ?? (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || token.length > 100) return null;
   return hashToken(token).toString('hex');
 }
