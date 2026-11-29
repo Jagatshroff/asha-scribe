@@ -1,0 +1,183 @@
+/* Liquid Glass design system: web tokens, LiquidGlassCard, MorphingLiquidButton.
+   Light values on :root, dark under prefers-color-scheme and [data-theme].
+   Swap --lg-accent for your brand. */
+
+:root {
+  /* Fills. --lg-fill is the ambient tier (no text on it). Any surface that
+     carries text uses --lg-scrim, which holds >= 4.5:1 over any backdrop. */
+  --lg-fill: rgba(255, 255, 255, 0.14);
+  --lg-scrim: rgba(255, 255, 255, 0.72);
+  --lg-solid: #f7f8fa;                 /* Reduce Transparency / no blur */
+  --lg-ink: #10151c;
+  --lg-ink-muted: #3d4754;
+  --lg-accent: #0b6e4f;
+  --lg-accent-hi: #13946b;
+  --lg-on-accent: #ffffff;
+
+  /* Blur levels and saturation boost */
+  --lg-blur-1: 16px;  --lg-sat-1: 140%;  /* cards */
+  --lg-blur-2: 24px;  --lg-sat-2: 160%;  /* overlays, bars */
+  --lg-blur-3: 36px;  --lg-sat-3: 180%;  /* modals, sheets */
+
+  /* Rim light: top-left to bottom-right */
+  --lg-rim-a: rgba(255, 255, 255, 0.45);
+  --lg-rim-b: rgba(255, 255, 255, 0.08);
+  --lg-sheen: rgba(255, 255, 255, 0.55);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
+
+  /* Geometry */
+  --lg-r-card: 24px;          /* 20-28 */
+  --lg-r-control: 20px;
+  --lg-r-pill: 9999px;
+  --lg-btn-h: 52px;
+
+  /* Spring: stiffness 350, damping 28, mass 0.8 (zeta 0.84, settles ~420ms) */
+  --lg-spring-dur: 420ms;
+  --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --lg-spring: linear(0, 0.0539, 0.1758, 0.3229, 0.4692, 0.6008, 0.7115, 0.8, 0.8678, 0.9176,
+      0.9528, 0.9766, 0.9918, 1.0009, 1.0058, 1.0078, 1.0082, 1.0076, 1.0065, 1.0053, 1.0041,
+      1.0031, 1.0022, 1.0015, 1);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lg-fill: rgba(18, 18, 24, 0.45);
+    --lg-scrim: rgba(18, 18, 24, 0.72);
+    --lg-solid: #16171d;
+    --lg-ink: #f3f5f7;
+    --lg-ink-muted: #b9c0c9;
+    --lg-accent: #13946b;
+    --lg-accent-hi: #22b583;
+    --lg-rim-a: rgba(255, 255, 255, 0.32);
+    --lg-rim-b: rgba(255, 255, 255, 0.05);
+    --lg-sheen: rgba(255, 255, 255, 0.22);
+    --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+}
+:root[data-theme="dark"] {
+  --lg-fill: rgba(18, 18, 24, 0.45);
+  --lg-scrim: rgba(18, 18, 24, 0.72);
+  --lg-solid: #16171d;
+  --lg-ink: #f3f5f7;
+  --lg-ink-muted: #b9c0c9;
+  --lg-accent: #13946b;
+  --lg-accent-hi: #22b583;
+  --lg-rim-a: rgba(255, 255, 255, 0.32);
+  --lg-rim-b: rgba(255, 255, 255, 0.05);
+  --lg-sheen: rgba(255, 255, 255, 0.22);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- LiquidGlassCard ---------- */
+.lg-card {
+  --lg-blur: var(--lg-blur-1);
+  --lg-sat: var(--lg-sat-1);
+  position: relative;
+  isolation: isolate;
+  padding: 20px;
+  border-radius: var(--lg-r-card);
+  color: var(--lg-ink);
+  background: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-sheen);
+}
+.lg-card[data-level="2"] { --lg-blur: var(--lg-blur-2); --lg-sat: var(--lg-sat-2); }
+.lg-card[data-level="3"] { --lg-blur: var(--lg-blur-3); --lg-sat: var(--lg-sat-3); }
+
+/* 1px directional rim: a masked gradient ring, so the translucent fill
+   does not show the gradient through it. */
+.lg-card::before,
+.lg-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--lg-rim-a), var(--lg-rim-b));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+/* Specular refraction: follows --lg-mx/--lg-my (pointer or scroll). */
+.lg-card::after,
+.lg-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at var(--lg-mx, 30%) var(--lg-my, 0%), var(--lg-sheen), transparent 55%);
+  opacity: 0.6;
+  pointer-events: none;
+  transition: background-position var(--lg-spring-dur) var(--lg-spring);
+}
+
+/* Continuous corners on cards where the browser supports them (Chrome
+   139+). Not on buttons: it would turn capsules into squircles. */
+@supports (corner-shape: squircle) {
+  .lg-card { corner-shape: squircle; }
+}
+
+/* ---------- MorphingLiquidButton ---------- */
+.lg-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  height: var(--lg-btn-h);
+  padding: 0 24px;
+  border: 0;
+  border-radius: calc(var(--lg-btn-h) / 2);   /* pill at rest */
+  font: 600 17px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+  color: var(--lg-on-accent);
+  background: linear-gradient(180deg, var(--lg-accent-hi), var(--lg-accent));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition:
+    border-radius var(--lg-spring-dur) var(--lg-spring),
+    transform var(--lg-spring-dur) var(--lg-spring),
+    box-shadow var(--lg-spring-dur) var(--lg-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-btn--glass {
+  color: var(--lg-ink);
+  background: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));
+  backdrop-filter: blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-sheen);
+}
+.lg-btn:hover { box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+.lg-btn:focus-visible { outline: 3px solid var(--lg-accent-hi); outline-offset: 3px; }
+/* Pressed: the pill morphs to a squircle and settles down by 3%. */
+.lg-btn:active:not(:disabled) {
+  border-radius: 16px;
+  transform: scale(0.97);
+  transition-duration: 160ms;
+}
+.lg-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+/* ---------- Fallbacks ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-card, .lg-btn--glass { background: var(--lg-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg-card, .lg-btn--glass {
+    background: var(--lg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-card::after, .lg-btn::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-card, .lg-card::after, .lg-btn, .lg-btn::after { transition: none; }
+  .lg-btn:active:not(:disabled) { transform: none; }
+}

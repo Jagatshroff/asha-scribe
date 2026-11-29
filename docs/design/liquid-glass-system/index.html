@@ -1,0 +1,1109 @@
+<title>Liquid Glass System</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; full-width "stages" with an ambient mesh hold live components. */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --fg:#121820; --muted:#4a5563; --line:#d6dde5; --code-bg:#0f1720; --code-fg:#dbe4ee;
+  --mesh-1:#7fd3b5; --mesh-2:#8fb4f0; --mesh-3:#f3c69b; --mesh-4:#c9a7f0; --ok:#0a7a4a; --bad:#b4231a;
+  --f-display:"Inter Tight","Inter",system-ui,sans-serif; --f-body:"Inter",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c0f14; --surface:#151a21; --fg:#eef2f6; --muted:#a9b3bf; --line:#2a323d; --code-bg:#080b0f; --code-fg:#d6e0ea;
+  --mesh-1:#0f6b52; --mesh-2:#27427a; --mesh-3:#6b4422; --mesh-4:#4b2f73; --ok:#4bd39a; --bad:#ff8a80; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c0f14; --surface:#151a21; --fg:#eef2f6; --muted:#a9b3bf; --line:#2a323d; --code-bg:#080b0f; --code-fg:#d6e0ea;
+  --mesh-1:#0f6b52; --mesh-2:#27427a; --mesh-3:#6b4422; --mesh-4:#4b2f73; --ok:#4bd39a; --bad:#ff8a80; color-scheme:dark}
+/* Liquid Glass design system: web tokens, LiquidGlassCard, MorphingLiquidButton.
+   Light values on :root, dark under prefers-color-scheme and [data-theme].
+   Swap --lg-accent for your brand. */
+
+:root {
+  /* Fills. --lg-fill is the ambient tier (no text on it). Any surface that
+     carries text uses --lg-scrim, which holds >= 4.5:1 over any backdrop. */
+  --lg-fill: rgba(255, 255, 255, 0.14);
+  --lg-scrim: rgba(255, 255, 255, 0.72);
+  --lg-solid: #f7f8fa;                 /* Reduce Transparency / no blur */
+  --lg-ink: #10151c;
+  --lg-ink-muted: #3d4754;
+  --lg-accent: #0b6e4f;
+  --lg-accent-hi: #13946b;
+  --lg-on-accent: #ffffff;
+
+  /* Blur levels and saturation boost */
+  --lg-blur-1: 16px;  --lg-sat-1: 140%;  /* cards */
+  --lg-blur-2: 24px;  --lg-sat-2: 160%;  /* overlays, bars */
+  --lg-blur-3: 36px;  --lg-sat-3: 180%;  /* modals, sheets */
+
+  /* Rim light: top-left to bottom-right */
+  --lg-rim-a: rgba(255, 255, 255, 0.45);
+  --lg-rim-b: rgba(255, 255, 255, 0.08);
+  --lg-sheen: rgba(255, 255, 255, 0.55);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
+
+  /* Geometry */
+  --lg-r-card: 24px;          /* 20-28 */
+  --lg-r-control: 20px;
+  --lg-r-pill: 9999px;
+  --lg-btn-h: 52px;
+
+  /* Spring: stiffness 350, damping 28, mass 0.8 (zeta 0.84, settles ~420ms) */
+  --lg-spring-dur: 420ms;
+  --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --lg-spring: linear(0, 0.0539, 0.1758, 0.3229, 0.4692, 0.6008, 0.7115, 0.8, 0.8678, 0.9176,
+      0.9528, 0.9766, 0.9918, 1.0009, 1.0058, 1.0078, 1.0082, 1.0076, 1.0065, 1.0053, 1.0041,
+      1.0031, 1.0022, 1.0015, 1);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lg-fill: rgba(18, 18, 24, 0.45);
+    --lg-scrim: rgba(18, 18, 24, 0.72);
+    --lg-solid: #16171d;
+    --lg-ink: #f3f5f7;
+    --lg-ink-muted: #b9c0c9;
+    --lg-accent: #13946b;
+    --lg-accent-hi: #22b583;
+    --lg-rim-a: rgba(255, 255, 255, 0.32);
+    --lg-rim-b: rgba(255, 255, 255, 0.05);
+    --lg-sheen: rgba(255, 255, 255, 0.22);
+    --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+}
+:root[data-theme="dark"] {
+  --lg-fill: rgba(18, 18, 24, 0.45);
+  --lg-scrim: rgba(18, 18, 24, 0.72);
+  --lg-solid: #16171d;
+  --lg-ink: #f3f5f7;
+  --lg-ink-muted: #b9c0c9;
+  --lg-accent: #13946b;
+  --lg-accent-hi: #22b583;
+  --lg-rim-a: rgba(255, 255, 255, 0.32);
+  --lg-rim-b: rgba(255, 255, 255, 0.05);
+  --lg-sheen: rgba(255, 255, 255, 0.22);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- LiquidGlassCard ---------- */
+.lg-card {
+  --lg-blur: var(--lg-blur-1);
+  --lg-sat: var(--lg-sat-1);
+  position: relative;
+  isolation: isolate;
+  padding: 20px;
+  border-radius: var(--lg-r-card);
+  color: var(--lg-ink);
+  background: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-sheen);
+}
+.lg-card[data-level="2"] { --lg-blur: var(--lg-blur-2); --lg-sat: var(--lg-sat-2); }
+.lg-card[data-level="3"] { --lg-blur: var(--lg-blur-3); --lg-sat: var(--lg-sat-3); }
+
+/* 1px directional rim: a masked gradient ring, so the translucent fill
+   does not show the gradient through it. */
+.lg-card::before,
+.lg-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--lg-rim-a), var(--lg-rim-b));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+/* Specular refraction: follows --lg-mx/--lg-my (pointer or scroll). */
+.lg-card::after,
+.lg-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at var(--lg-mx, 30%) var(--lg-my, 0%), var(--lg-sheen), transparent 55%);
+  opacity: 0.6;
+  pointer-events: none;
+  transition: background-position var(--lg-spring-dur) var(--lg-spring);
+}
+
+/* Continuous corners on cards where the browser supports them (Chrome
+   139+). Not on buttons: it would turn capsules into squircles. */
+@supports (corner-shape: squircle) {
+  .lg-card { corner-shape: squircle; }
+}
+
+/* ---------- MorphingLiquidButton ---------- */
+.lg-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  height: var(--lg-btn-h);
+  padding: 0 24px;
+  border: 0;
+  border-radius: calc(var(--lg-btn-h) / 2);   /* pill at rest */
+  font: 600 17px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+  color: var(--lg-on-accent);
+  background: linear-gradient(180deg, var(--lg-accent-hi), var(--lg-accent));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition:
+    border-radius var(--lg-spring-dur) var(--lg-spring),
+    transform var(--lg-spring-dur) var(--lg-spring),
+    box-shadow var(--lg-spring-dur) var(--lg-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-btn--glass {
+  color: var(--lg-ink);
+  background: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));
+  backdrop-filter: blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-sheen);
+}
+.lg-btn:hover { box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+.lg-btn:focus-visible { outline: 3px solid var(--lg-accent-hi); outline-offset: 3px; }
+/* Pressed: the pill morphs to a squircle and settles down by 3%. */
+.lg-btn:active:not(:disabled) {
+  border-radius: 16px;
+  transform: scale(0.97);
+  transition-duration: 160ms;
+}
+.lg-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+/* ---------- Fallbacks ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-card, .lg-btn--glass { background: var(--lg-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg-card, .lg-btn--glass {
+    background: var(--lg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-card::after, .lg-btn::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-card, .lg-card::after, .lg-btn, .lg-btn::after { transition: none; }
+  .lg-btn:active:not(:disabled) { transform: none; }
+}
+
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--f-body)}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:56px}
+header.top{display:grid;gap:12px}
+.eyebrow{font:600 12px/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 clamp(36px,6vw,56px)/1.05 var(--f-display);letter-spacing:-.03em;margin:0;text-wrap:balance}
+h2{font:700 30px/1.15 var(--f-display);letter-spacing:-.02em;margin:0 0 4px;text-wrap:balance}
+h3{font:600 19px/1.3 var(--f-display);margin:24px 0 8px}
+p,li{max-width:68ch}
+.lede{font-size:19px;color:var(--muted);margin:0}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.note{border-left:3px solid var(--lg-accent);padding:10px 14px;background:var(--surface);border-radius:0 10px 10px 0}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;min-width:560px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+td code,p code,li code{font:13px var(--f-mono);background:color-mix(in srgb,var(--line) 55%,transparent);padding:1px 5px;border-radius:5px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--bad);font-weight:600}
+.stage{position:relative;overflow:hidden;border-radius:28px;padding:28px;min-height:280px;
+  background:radial-gradient(40% 55% at 15% 20%,var(--mesh-1),transparent 70%),radial-gradient(45% 60% at 85% 25%,var(--mesh-2),transparent 70%),
+  radial-gradient(50% 60% at 70% 95%,var(--mesh-3),transparent 70%),radial-gradient(40% 50% at 25% 90%,var(--mesh-4),transparent 70%),var(--bg);
+  display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start}
+@media (prefers-reduced-motion:no-preference){.stage.alive{background-size:140% 140%;animation:drift 18s ease-in-out infinite alternate}}
+@keyframes drift{to{background-position:100% 60%}}
+.stage .lg-card h4{margin:0 0 4px;font:600 17px/1.3 var(--f-display)}
+.stage .lg-card p{margin:0;color:var(--lg-ink-muted);font-size:15px}
+.big{font:700 40px/1 var(--f-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+/* demo controls built on the tokens */
+.lg-input{width:100%;height:50px;border-radius:16px;border:1px solid var(--lg-rim-a);padding:0 14px;font:16px var(--f-body);color:var(--lg-ink);
+  background:var(--lg-scrim);-webkit-backdrop-filter:blur(var(--lg-blur-1)) saturate(var(--lg-sat-1));backdrop-filter:blur(var(--lg-blur-1)) saturate(var(--lg-sat-1));
+  transition:box-shadow var(--lg-spring-dur) var(--lg-spring),border-color .2s}
+.lg-input:focus{outline:none;border-color:var(--lg-accent-hi);box-shadow:0 0 0 4px color-mix(in srgb,var(--lg-accent-hi) 35%,transparent),0 0 24px color-mix(in srgb,var(--lg-accent-hi) 30%,transparent)}
+.lg-input[aria-invalid="true"]{border-color:var(--bad)}
+.field{display:grid;gap:6px}.field label{font-weight:600;font-size:14px;color:var(--lg-ink)}.err{color:var(--bad);font-size:13.5px;font-weight:500}
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;border-radius:9999px;background:var(--lg-scrim);
+  -webkit-backdrop-filter:blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));backdrop-filter:blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));box-shadow:var(--lg-shadow)}
+.seg button{position:relative;z-index:1;min-height:44px;border:0;background:none;font:600 15px var(--f-body);color:var(--lg-ink);border-radius:9999px;cursor:pointer}
+.seg button[aria-pressed="true"]{color:var(--lg-on-accent)}
+.seg .thumb{position:absolute;top:4px;bottom:4px;left:4px;border-radius:9999px;background:linear-gradient(180deg,var(--lg-accent-hi),var(--lg-accent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45);transition:transform var(--lg-spring-dur) var(--lg-spring)}
+.toggle{position:relative;width:60px;height:34px;border-radius:9999px;border:1.5px solid color-mix(in srgb,var(--lg-ink-muted) 70%,transparent);background:var(--lg-scrim);cursor:pointer;padding:0;flex:none}
+.toggle::after{content:"";position:absolute;top:2.5px;left:2.5px;outline:1px solid color-mix(in srgb,var(--lg-ink-muted) 35%,transparent);width:26px;height:26px;border-radius:9999px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);
+  transition:transform var(--lg-spring-dur) var(--lg-spring),width var(--lg-spring-dur) var(--lg-spring)}
+.toggle:active::after{width:34px}
+.toggle[aria-checked="true"]{background:linear-gradient(180deg,var(--lg-accent-hi),var(--lg-accent))}
+.toggle[aria-checked="true"]::after{transform:translateX(26px)}
+.toggle[aria-checked="true"]:active::after{transform:translateX(18px)}
+.toggle:focus-visible,.seg button:focus-visible{outline:3px solid var(--lg-accent-hi);outline-offset:2px}
+/* phone frame with shrinking tab bar */
+.phone{position:relative;width:min(100%,340px);height:540px;border-radius:44px;overflow:hidden;border:10px solid #10151c;justify-self:center;
+  background:radial-gradient(60% 40% at 20% 10%,var(--mesh-1),transparent 70%),radial-gradient(60% 50% at 90% 60%,var(--mesh-2),transparent 70%),var(--bg)}
+.phone .scroll{position:absolute;inset:0;overflow-y:auto;padding:76px 14px 120px;display:grid;gap:12px;align-content:start}
+.phone .hdr{position:absolute;inset:0 0 auto;height:72px;z-index:2;display:flex;align-items:center;padding:0 18px 14px;font:700 20px var(--f-display);color:var(--lg-ink);
+  background:linear-gradient(var(--lg-scrim),transparent);-webkit-backdrop-filter:blur(var(--lg-blur-2));backdrop-filter:blur(var(--lg-blur-2));
+  -webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
+.tabbar{position:absolute;left:12px;right:12px;bottom:14px;height:62px;border-radius:9999px;z-index:3;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;align-items:center;
+  background:var(--lg-scrim);-webkit-backdrop-filter:blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));backdrop-filter:blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));
+  box-shadow:var(--lg-shadow),inset 0 1px 0 var(--lg-sheen);transition:left var(--lg-spring-dur) var(--lg-spring),right var(--lg-spring-dur) var(--lg-spring),height var(--lg-spring-dur) var(--lg-spring)}
+.tabbar span{display:grid;justify-items:center;gap:2px;font:600 11px var(--f-body);color:var(--lg-ink-muted)}
+.tabbar span b{width:22px;height:22px;border-radius:7px;background:currentColor;opacity:.75}
+.tabbar span.on{color:var(--lg-accent)}
+.tabbar.compact{left:30%;right:30%;height:50px}.tabbar.compact span:not(.on){display:none}.tabbar.compact span i{display:none}
+.tabbar span i{font-style:normal}
+.mini{padding:14px!important}.mini h4{font-size:15px!important}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;border-radius:28px 28px 0 0;padding:10px 18px 26px;background:var(--lg-scrim);
+  -webkit-backdrop-filter:blur(var(--lg-blur-3)) saturate(var(--lg-sat-3));backdrop-filter:blur(var(--lg-blur-3)) saturate(var(--lg-sat-3));box-shadow:0 -8px 32px rgba(0,0,0,.18);
+  transform:translateY(105%);transition:transform var(--lg-spring-dur) var(--lg-spring);color:var(--lg-ink)}
+.sheet.open{transform:none}
+.phone.sheet-open .tabbar{transform:translateY(200%);opacity:0;visibility:hidden}
+.tabbar{transition-property:left,right,height,transform,opacity,visibility}
+.grabber{display:block;margin:0 auto 10px;width:40px;height:5px;border-radius:9999px;background:var(--lg-ink-muted);opacity:.5;border:0;padding:0;cursor:pointer}
+.grabber-hit{display:grid;place-items:center;height:28px;width:100%;border:0;background:none;cursor:pointer}
+pre{margin:0;overflow:auto;max-height:560px;background:var(--code-bg);color:var(--code-fg);border-radius:14px;padding:18px;font:13px/1.55 var(--f-mono);tab-size:2}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:9999px;padding:8px 14px;font:600 14px var(--f-body);cursor:pointer;min-height:40px}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.copy{justify-self:start;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:8px 14px;font:600 14px var(--f-body);cursor:pointer}
+.layers{display:grid;gap:8px;counter-reset:z}
+.bp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:start;border-top:1px solid var(--line);padding-top:18px}
+@media (max-width:700px){.bp{grid-template-columns:1fr}}
+.bp ol{margin:0;padding-left:20px;display:grid;gap:4px;font-size:15px}
+.bp .plat{font-size:14.5px;color:var(--muted)}
+.check{list-style:none;padding:0;display:grid;gap:8px}
+.check li{display:grid;grid-template-columns:22px 1fr;gap:8px}
+.check li::before{content:"";width:16px;height:16px;margin-top:4px;border:2px solid var(--muted);border-radius:5px}
+.switchbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px;color:var(--muted)}
+.no-glass .lg-card,.no-glass .lg-btn--glass,.no-glass .lg-input,.no-glass .seg,.no-glass .tabbar,.no-glass .sheet{background:var(--lg-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <span class="eyebrow">Design system · v1 · web, iOS, Android</span>
+  <h1>Liquid Glass System</h1>
+  <p class="lede">Frosted surfaces, specular light and spring motion for a cross-platform app, with the guardrails that keep it readable and fast. Every demo on this page runs on the shipped CSS.</p>
+  <p class="note"><strong>Two changes from the brief, both for accessibility.</strong> The brief's fills (<code>0.14</code> white light, <code>0.45</code> dark) cannot hold 4.5:1 text contrast over arbitrary content, so they become the <em>ambient</em> tier for surfaces without text, and every text-bearing surface uses a <code>0.72</code> scrim. The spring (stiffness 350, damping 28, mass 0.8) is kept exactly; it is nearly critically damped (ζ 0.84, 0.8% overshoot, settles in about 420 ms), so it reads as smooth rather than bouncy.</p>
+</header>
+
+<section id="tokens">
+  <span class="eyebrow">Section 1</span>
+  <h2>Design tokens and visual physics</h2>
+  <h3>Glass</h3>
+  <div class="tbl"><table>
+    <tr><th>Token</th><th>Light</th><th>Dark</th><th>Use</th></tr>
+    <tr><td><code>--lg-fill</code></td><td class="num">rgba(255,255,255,.14)</td><td class="num">rgba(18,18,24,.45)</td><td>Ambient tier: tinted chrome with no text (sheet backdrops, decorative layers)</td></tr>
+    <tr><td><code>--lg-scrim</code></td><td class="num">rgba(255,255,255,.72)</td><td class="num">rgba(18,18,24,.72)</td><td>Every surface that carries text or icons</td></tr>
+    <tr><td><code>--lg-blur-1 / sat-1</code></td><td class="num" colspan="2">16px · 140%</td><td>Level 1: cards, list rows</td></tr>
+    <tr><td><code>--lg-blur-2 / sat-2</code></td><td class="num" colspan="2">24px · 160%</td><td>Level 2: tab bar, header, segmented control, popovers</td></tr>
+    <tr><td><code>--lg-blur-3 / sat-3</code></td><td class="num" colspan="2">36px · 180%</td><td>Level 3: modals, bottom sheets</td></tr>
+    <tr><td><code>--lg-rim-a → rim-b</code></td><td class="num">.45 → .08 white</td><td class="num">.32 → .05 white</td><td>1px border, 135° top-left to bottom-right</td></tr>
+    <tr><td><code>--lg-sheen</code></td><td class="num">rgba(255,255,255,.55)</td><td class="num">rgba(255,255,255,.22)</td><td>Inset top-edge highlight and specular radial</td></tr>
+    <tr><td><code>--lg-shadow</code></td><td class="num">0 8px 32px /.12 + 0 1px 2px /.06</td><td class="num">0 8px 32px /.45 + 0 1px 2px /.30</td><td>Two-layer ambient elevation</td></tr>
+    <tr><td><code>--lg-solid</code></td><td class="num">#f7f8fa</td><td class="num">#16171d</td><td>Reduce Transparency and no-blur fallback</td></tr>
+  </table></div>
+  <h3>Liquid</h3>
+  <div class="tbl"><table>
+    <tr><th>Token</th><th>Value</th><th>Behaviour</th></tr>
+    <tr><td><code>--lg-r-card</code></td><td class="num">24px (range 20–28)</td><td>Continuous corners: <code>corner-shape: squircle</code> on web where supported, <code>RoundedRectangle(style: .continuous)</code> on iOS, <code>ContinuousRectangleBorder</code> optional on Flutter</td></tr>
+    <tr><td><code>--lg-r-pill</code></td><td class="num">height / 2</td><td>Capsules. Use the real half-height, not 9999px, so the radius can animate</td></tr>
+    <tr><td>Press morph</td><td class="num">26 → 16px, scale .97</td><td>Pill becomes a squircle while held, springs back on release</td></tr>
+    <tr><td>Specular</td><td class="num">radial 120%×80%</td><td>Follows the pointer on desktop and scroll position on touch. No tilt: device motion needs a permission prompt</td></tr>
+    <tr><td><code>--lg-spring</code></td><td class="num">k 350 · c 28 · m 0.8</td><td>CSS <code>linear()</code> sampled from the spring, 420 ms; cubic-bezier fallback. SwiftUI <code>interpolatingSpring</code>, Flutter <code>SpringSimulation</code></td></tr>
+  </table></div>
+  <h3>Contrast check: why text needs the scrim</h3>
+  <p>Worst case is the surface over the opposite extreme (white fill over black content, dark fill over white content). Computed with WCAG relative luminance.</p>
+  <div class="tbl"><table>
+    <tr><th>Surface</th><th>Text</th><th>Worst backdrop</th><th>Contrast</th><th>AA 4.5:1</th></tr>
+    <tr><td>Light fill .14</td><td>#10151c</td><td>black</td><td class="num">1.2:1</td><td class="fail">Fails</td></tr>
+    <tr><td>Dark fill .45</td><td>#f3f5f7</td><td>white</td><td class="num">2.8:1</td><td class="fail">Fails</td></tr>
+    <tr><td>Light scrim .72</td><td>#10151c</td><td>black</td><td class="num">9.2:1</td><td class="pass">Passes</td></tr>
+    <tr><td>Dark scrim .72</td><td>#f3f5f7</td><td>white</td><td class="num">6.9:1</td><td class="pass">Passes</td></tr>
+  </table></div>
+  <h3>Guardrails</h3>
+  <ul>
+    <li><strong>Two translucent layers per viewport, at most.</strong> A sheet (level 3) may sit over the tab bar (level 2); cards under an open sheet render solid.</li>
+    <li><strong>Reduce Transparency</strong> (<code>prefers-reduced-transparency</code>, <code>accessibilityReduceTransparency</code>, Flutter high contrast): every surface becomes <code>--lg-solid</code>, specular removed.</li>
+    <li><strong>Reduce Motion</strong>: no spring, no specular tracking, no mesh drift; state changes are instant cross-fades.</li>
+    <li><strong>No blur support</strong> (<code>@supports</code>) or low-power Android: solid surfaces.</li>
+  </ul>
+  <div class="switchbar"><button class="copy" type="button" id="rt">Preview Reduce Transparency</button><span id="rt-state">Glass on</span></div>
+  <div class="stage alive" id="demo-cards">
+    <div class="lg-card"><span class="eyebrow">Level 1 · card</span><h4>Follow-ups due</h4><div class="big">3</div><p>1 overdue, 2 today</p></div>
+    <div class="lg-card" data-level="2"><span class="eyebrow">Level 2 · overlay</span><h4>Visit saved</h4><p>Lakshmi (synthetic) · antenatal · 27 Nov</p></div>
+    <div class="lg-card" data-level="3"><span class="eyebrow">Level 3 · modal</span><h4>Delete this note?</h4><p>This cannot be undone.</p><div class="row" style="margin-top:12px"><button class="lg-btn" type="button">Delete</button><button class="lg-btn lg-btn--glass" type="button">Cancel</button></div></div>
+  </div>
+</section>
+
+<section id="components">
+  <span class="eyebrow">Section 2</span>
+  <h2>Component library</h2>
+  <div class="tbl"><table>
+    <tr><th>Component</th><th>Anatomy and spacing</th><th>Default</th><th>Hover / focus</th><th>Pressed</th><th>Disabled</th></tr>
+    <tr><td>Bottom tab bar</td><td>Inset 12pt sides, 14pt + safe-area bottom; 62pt tall; 3–5 items, 22pt icon over 11pt label</td><td>Level 2 glass, active item in accent</td><td>Focus ring per item</td><td>Item scales .96</td><td>Not used</td></tr>
+    <tr><td>Compact tab pill</td><td>Width 40%, 50pt tall, active icon and label only</td><td colspan="4">Shrinks after 24px of downward scroll; expands on any upward scroll or at top; spring on width and height</td></tr>
+    <tr><td>Top header</td><td>Safe-area top + 44pt; title 20pt semibold</td><td>Scrim to clear gradient with progressive blur mask</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td>Card</td><td>Radius 24, padding 20, gap 12 between cards</td><td>Level 1 scrim, rim, sheen, shadow</td><td>Shadow lifts to 12/36</td><td>Scale .98, specular to touch point</td><td>Opacity .45</td></tr>
+    <tr><td>Alert dialog</td><td>Max 320pt wide, radius 28, 24 padding, buttons stacked below 2</td><td>Level 3, dimmed backdrop rgba(0,0,0,.25)</td><td>Focus trapped</td><td>—</td><td>—</td></tr>
+    <tr><td>Bottom sheet</td><td>Radius 28 top, grabber 40×5 in a 44pt hit area, detents 25% / 60% / 92%</td><td>Level 3</td><td>Grabber focusable, Enter toggles</td><td>Drag follows finger, spring to nearest detent</td><td>—</td></tr>
+    <tr><td>Primary button</td><td>52pt tall, 24 side padding, 17pt semibold, pill</td><td>Accent gradient, sheen, rim</td><td>Shadow lifts; 3px focus ring offset 3</td><td>Squircle 16, scale .97</td><td>Opacity .45, no shadow</td></tr>
+    <tr><td>Secondary button</td><td>Same metrics</td><td>Level 2 scrim, ink text</td><td>Same</td><td>Same morph</td><td>Same</td></tr>
+    <tr><td>Text input</td><td>50pt tall, radius 16, 14 padding, label above</td><td>Level 1 scrim, rim .45</td><td>Accent rim and 24px glow</td><td>—</td><td>Opacity .45; errors set red rim and text below</td></tr>
+    <tr><td>Toggle</td><td>60×34 track, 26pt knob</td><td>Off: scrim; on: accent</td><td>Focus ring</td><td>Knob stretches to 34pt</td><td>Opacity .45</td></tr>
+    <tr><td>Segmented control</td><td>Pill, 4pt inset, 44pt segments, 2–4 options</td><td>Level 2, thumb in accent</td><td>Focus ring per segment</td><td>Thumb slides on the spring</td><td>Opacity .45</td></tr>
+  </table></div>
+  <div class="stage alive">
+    <div class="lg-card" data-level="2" style="display:grid;gap:14px">
+      <div class="field"><label for="f-email">Email</label><input class="lg-input" id="f-email" type="email" value="asha1@demo.example"></div>
+      <div class="field"><label for="f-pass">Password</label><input class="lg-input" id="f-pass" type="password" aria-invalid="true" aria-describedby="f-err" value="short"><span class="err" id="f-err">Use at least 10 characters.</span></div>
+      <div class="row"><button class="lg-btn" type="button">Sign in</button><button class="lg-btn lg-btn--glass" type="button">Forgot password</button><button class="lg-btn" type="button" disabled>Disabled</button></div>
+    </div>
+    <div class="lg-card" data-level="2" style="display:grid;gap:16px">
+      <div class="seg" role="group" aria-label="Show"><span class="thumb"></span><button type="button" aria-pressed="true">To do</button><button type="button" aria-pressed="false">Overdue</button><button type="button" aria-pressed="false">Done</button></div>
+      <div class="row" style="justify-content:space-between"><span id="t1-l">Reminders</span><button class="toggle" type="button" role="switch" aria-checked="true" aria-labelledby="t1-l"></button></div>
+      <div class="row" style="justify-content:space-between"><span id="t2-l">Offline mode</span><button class="toggle" type="button" role="switch" aria-checked="false" aria-labelledby="t2-l"></button></div>
+    </div>
+    <div class="phone" aria-label="Phone demo: scroll inside it to shrink the tab bar">
+      <div class="hdr">Follow-ups</div>
+      <div class="scroll" id="ph-scroll"><div class="lg-card mini"><h4>Postnatal visit · Anita</h4><p>Overdue by 2 days</p></div><div class="lg-card mini"><h4>Immunisation card · Pooja</h4><p>Overdue by 1 day</p></div><div class="lg-card mini"><h4>Vaccination reminder</h4><p>Due today</p></div><div class="lg-card mini"><h4>Follow up with Meena</h4><p>Due tomorrow</p></div><div class="lg-card mini"><h4>ANC check-up · Lakshmi</h4><p>In 5 days</p></div><div class="lg-card mini"><h4>Weigh baby · Kavya</h4><p>In 6 days</p></div><div class="lg-card mini"><h4>Iron tablets · Rani</h4><p>Next week</p></div><div class="lg-card mini"><h4>Home visit · Savita</h4><p>Next week</p></div></div>
+      <div class="tabbar" id="ph-tab"><span class="on"><b></b><i>Home</i></span><span><b></b><i>Record</i></span><span><b></b><i>Visits</i></span><span><b></b><i>Tasks</i></span></div>
+      <div class="sheet" id="ph-sheet" role="dialog" aria-label="Visit details"><button class="grabber-hit" type="button" id="ph-grab" aria-label="Close visit details"><span class="grabber"></span></button><strong>Visit details</strong><p style="margin:6px 0 0;color:var(--lg-ink-muted);font-size:14px">Antenatal · reported by family · next check-up in 7 days.</p></div>
+    </div>
+  </div>
+  <p style="color:var(--muted);font-size:14.5px">Scroll inside the phone to shrink the tab bar. Press any button to see the pill morph.</p>
+  <button class="lg-btn lg-btn--glass" type="button" id="ph-open" aria-expanded="false" style="justify-self:start">Open the details sheet</button>
+</section>
+
+<section id="code">
+  <span class="eyebrow">Section 3</span>
+  <h2>Production code</h2>
+  <p><code>LiquidGlassCard</code> and <code>MorphingLiquidButton</code> in three frameworks. The web version is what this page runs. The SwiftUI and Flutter files were written to the iOS 26 SDK and Flutter 3.27 but not compiled here; run Xcode and <code>flutter analyze</code> before shipping.</p>
+  <div class="tabs" role="tablist" aria-label="Framework">
+    <button role="tab" aria-selected="true" aria-controls="c-css" id="t-css" type="button">CSS</button>
+    <button role="tab" aria-selected="false" aria-controls="c-js" id="t-js" type="button">JS (specular)</button>
+    <button role="tab" aria-selected="false" aria-controls="c-swift" id="t-swift" type="button">SwiftUI</button>
+    <button role="tab" aria-selected="false" aria-controls="c-dart" id="t-dart" type="button">Flutter</button>
+  </div>
+  <div role="tabpanel" id="c-css" aria-labelledby="t-css"><pre><code>/* Liquid Glass design system: web tokens, LiquidGlassCard, MorphingLiquidButton.
+   Light values on :root, dark under prefers-color-scheme and [data-theme].
+   Swap --lg-accent for your brand. */
+
+:root {
+  /* Fills. --lg-fill is the ambient tier (no text on it). Any surface that
+     carries text uses --lg-scrim, which holds &gt;= 4.5:1 over any backdrop. */
+  --lg-fill: rgba(255, 255, 255, 0.14);
+  --lg-scrim: rgba(255, 255, 255, 0.72);
+  --lg-solid: #f7f8fa;                 /* Reduce Transparency / no blur */
+  --lg-ink: #10151c;
+  --lg-ink-muted: #3d4754;
+  --lg-accent: #0b6e4f;
+  --lg-accent-hi: #13946b;
+  --lg-on-accent: #ffffff;
+
+  /* Blur levels and saturation boost */
+  --lg-blur-1: 16px;  --lg-sat-1: 140%;  /* cards */
+  --lg-blur-2: 24px;  --lg-sat-2: 160%;  /* overlays, bars */
+  --lg-blur-3: 36px;  --lg-sat-3: 180%;  /* modals, sheets */
+
+  /* Rim light: top-left to bottom-right */
+  --lg-rim-a: rgba(255, 255, 255, 0.45);
+  --lg-rim-b: rgba(255, 255, 255, 0.08);
+  --lg-sheen: rgba(255, 255, 255, 0.55);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
+
+  /* Geometry */
+  --lg-r-card: 24px;          /* 20-28 */
+  --lg-r-control: 20px;
+  --lg-r-pill: 9999px;
+  --lg-btn-h: 52px;
+
+  /* Spring: stiffness 350, damping 28, mass 0.8 (zeta 0.84, settles ~420ms) */
+  --lg-spring-dur: 420ms;
+  --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --lg-spring: linear(0, 0.0539, 0.1758, 0.3229, 0.4692, 0.6008, 0.7115, 0.8, 0.8678, 0.9176,
+      0.9528, 0.9766, 0.9918, 1.0009, 1.0058, 1.0078, 1.0082, 1.0076, 1.0065, 1.0053, 1.0041,
+      1.0031, 1.0022, 1.0015, 1);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=&quot;light&quot;]) {
+    --lg-fill: rgba(18, 18, 24, 0.45);
+    --lg-scrim: rgba(18, 18, 24, 0.72);
+    --lg-solid: #16171d;
+    --lg-ink: #f3f5f7;
+    --lg-ink-muted: #b9c0c9;
+    --lg-accent: #13946b;
+    --lg-accent-hi: #22b583;
+    --lg-rim-a: rgba(255, 255, 255, 0.32);
+    --lg-rim-b: rgba(255, 255, 255, 0.05);
+    --lg-sheen: rgba(255, 255, 255, 0.22);
+    --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+}
+:root[data-theme=&quot;dark&quot;] {
+  --lg-fill: rgba(18, 18, 24, 0.45);
+  --lg-scrim: rgba(18, 18, 24, 0.72);
+  --lg-solid: #16171d;
+  --lg-ink: #f3f5f7;
+  --lg-ink-muted: #b9c0c9;
+  --lg-accent: #13946b;
+  --lg-accent-hi: #22b583;
+  --lg-rim-a: rgba(255, 255, 255, 0.32);
+  --lg-rim-b: rgba(255, 255, 255, 0.05);
+  --lg-sheen: rgba(255, 255, 255, 0.22);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- LiquidGlassCard ---------- */
+.lg-card {
+  --lg-blur: var(--lg-blur-1);
+  --lg-sat: var(--lg-sat-1);
+  position: relative;
+  isolation: isolate;
+  padding: 20px;
+  border-radius: var(--lg-r-card);
+  color: var(--lg-ink);
+  background: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-sheen);
+}
+.lg-card[data-level=&quot;2&quot;] { --lg-blur: var(--lg-blur-2); --lg-sat: var(--lg-sat-2); }
+.lg-card[data-level=&quot;3&quot;] { --lg-blur: var(--lg-blur-3); --lg-sat: var(--lg-sat-3); }
+
+/* 1px directional rim: a masked gradient ring, so the translucent fill
+   does not show the gradient through it. */
+.lg-card::before,
+.lg-btn::before {
+  content: &quot;&quot;;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--lg-rim-a), var(--lg-rim-b));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+/* Specular refraction: follows --lg-mx/--lg-my (pointer or scroll). */
+.lg-card::after,
+.lg-btn::after {
+  content: &quot;&quot;;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at var(--lg-mx, 30%) var(--lg-my, 0%), var(--lg-sheen), transparent 55%);
+  opacity: 0.6;
+  pointer-events: none;
+  transition: background-position var(--lg-spring-dur) var(--lg-spring);
+}
+
+/* Continuous corners on cards where the browser supports them (Chrome
+   139+). Not on buttons: it would turn capsules into squircles. */
+@supports (corner-shape: squircle) {
+  .lg-card { corner-shape: squircle; }
+}
+
+/* ---------- MorphingLiquidButton ---------- */
+.lg-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  height: var(--lg-btn-h);
+  padding: 0 24px;
+  border: 0;
+  border-radius: calc(var(--lg-btn-h) / 2);   /* pill at rest */
+  font: 600 17px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+  color: var(--lg-on-accent);
+  background: linear-gradient(180deg, var(--lg-accent-hi), var(--lg-accent));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition:
+    border-radius var(--lg-spring-dur) var(--lg-spring),
+    transform var(--lg-spring-dur) var(--lg-spring),
+    box-shadow var(--lg-spring-dur) var(--lg-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-btn--glass {
+  color: var(--lg-ink);
+  background: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));
+  backdrop-filter: blur(var(--lg-blur-2)) saturate(var(--lg-sat-2));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-sheen);
+}
+.lg-btn:hover { box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+.lg-btn:focus-visible { outline: 3px solid var(--lg-accent-hi); outline-offset: 3px; }
+/* Pressed: the pill morphs to a squircle and settles down by 3%. */
+.lg-btn:active:not(:disabled) {
+  border-radius: 16px;
+  transform: scale(0.97);
+  transition-duration: 160ms;
+}
+.lg-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+/* ---------- Fallbacks ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-card, .lg-btn--glass { background: var(--lg-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg-card, .lg-btn--glass {
+    background: var(--lg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-card::after, .lg-btn::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-card, .lg-card::after, .lg-btn, .lg-btn::after { transition: none; }
+  .lg-btn:active:not(:disabled) { transform: none; }
+}
+</code></pre></div>
+  <div role="tabpanel" id="c-js" aria-labelledby="t-js" hidden><pre><code>// Moves the specular highlight with the pointer, or with scroll on touch
+// screens (no motion-sensor permission needed). Skipped for Reduce Motion.
+(() =&gt; {
+  if (matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches) return;
+  const surfaces = () =&gt; document.querySelectorAll(&#x27;.lg-card, .lg-btn&#x27;);
+  addEventListener(&#x27;pointermove&#x27;, (e) =&gt; {
+    if (e.pointerType !== &#x27;mouse&#x27;) return;
+    for (const el of surfaces()) {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty(&#x27;--lg-mx&#x27;, `${((e.clientX - r.left) / r.width) * 100}%`);
+      el.style.setProperty(&#x27;--lg-my&#x27;, `${((e.clientY - r.top) / r.height) * 100}%`);
+    }
+  }, { passive: true });
+  let queued = false;
+  addEventListener(&#x27;scroll&#x27;, () =&gt; {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() =&gt; {
+      queued = false;
+      for (const el of surfaces()) {
+        const r = el.getBoundingClientRect();
+        const t = Math.min(1, Math.max(0, r.top / innerHeight));
+        el.style.setProperty(&#x27;--lg-my&#x27;, `${-20 + t * 40}%`);
+      }
+    });
+  }, { passive: true });
+})();
+</code></pre></div>
+  <div role="tabpanel" id="c-swift" aria-labelledby="t-swift" hidden><pre><code>// Liquid Glass design system for SwiftUI: LiquidGlassCard and
+// MorphingLiquidButton. iOS 17+; uses the system Liquid Glass on iOS 26+.
+// Written to the iOS 26 SDK; compile and check in Xcode before shipping.
+import SwiftUI
+
+enum LG {
+    // Spring: stiffness 350, damping 28, mass 0.8 (zeta 0.84, ~420 ms).
+    static let spring = Animation.interpolatingSpring(mass: 0.8, stiffness: 350, damping: 28)
+    static let cardRadius: CGFloat = 24        // 20-28
+    static let buttonHeight: CGFloat = 52
+    static let pressedRadius: CGFloat = 16
+    static let accent = Color(red: 0.043, green: 0.431, blue: 0.310)   // #0B6E4F
+    static let accentHi = Color(red: 0.075, green: 0.580, blue: 0.420) // #13946B
+
+    static func rim(_ scheme: ColorScheme) -&gt; LinearGradient {
+        LinearGradient(
+            colors: [.white.opacity(scheme == .dark ? 0.32 : 0.45), .white.opacity(scheme == .dark ? 0.05 : 0.08)],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    // Text-bearing scrim, &gt;= 4.5:1 over any backdrop.
+    static func scrim(_ scheme: ColorScheme) -&gt; Color {
+        scheme == .dark ? Color(red: 18 / 255, green: 18 / 255, blue: 24 / 255).opacity(0.72) : .white.opacity(0.72)
+    }
+}
+
+enum GlassLevel {
+    case card, overlay, modal
+    // SwiftUI materials do not take a blur radius; these are the closest
+    // system thicknesses to 16 / 24 / 36 px.
+    var material: Material {
+        switch self {
+        case .card: return .ultraThinMaterial
+        case .overlay: return .thinMaterial
+        case .modal: return .regularMaterial
+        }
+    }
+}
+
+// MARK: - LiquidGlassCard
+
+struct LiquidGlassCard&lt;Content: View&gt;: View {
+    var level: GlassLevel = .card
+    @ViewBuilder var content: () -&gt; Content
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: LG.cardRadius, style: .continuous)
+    }
+
+    var body: some View {
+        content()
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(GlassBackground(shape: shape, level: level, reduceTransparency: reduceTransparency, scheme: scheme))
+            .overlay(shape.strokeBorder(LG.rim(scheme), lineWidth: 1))
+            .overlay(alignment: .top) {
+                // Inner top-edge sheen.
+                shape
+                    .fill(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.12 : 0.35), .clear],
+                                         startPoint: .top, endPoint: .center))
+                    .allowsHitTesting(false)
+                    .opacity(reduceTransparency ? 0 : 1)
+            }
+            .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.12), radius: 16, x: 0, y: 8)
+    }
+}
+
+private struct GlassBackground: ViewModifier {
+    let shape: RoundedRectangle
+    let level: GlassLevel
+    let reduceTransparency: Bool
+    let scheme: ColorScheme
+
+    func body(content: Content) -&gt; some View {
+        if reduceTransparency {
+            content.background(Color(.secondarySystemBackground), in: shape)
+        } else if #available(iOS 26, *) {
+            content
+                .background(LG.scrim(scheme).opacity(0.5), in: shape)
+                .glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background(LG.scrim(scheme), in: shape)
+                .background(level.material, in: shape)
+        }
+    }
+}
+
+// MARK: - MorphingLiquidButton
+
+struct MorphingLiquidButtonStyle: ButtonStyle {
+    var prominent = true
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func makeBody(configuration: Configuration) -&gt; some View {
+        let pressed = configuration.isPressed &amp;&amp; isEnabled
+        // Pill at rest, squircle while pressed.
+        let shape = RoundedRectangle(cornerRadius: pressed ? LG.pressedRadius : LG.buttonHeight / 2, style: .continuous)
+
+        return configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(prominent ? Color.white : Color.primary)
+            .padding(.horizontal, 24)
+            .frame(minWidth: 44, minHeight: LG.buttonHeight)
+            .background {
+                if prominent {
+                    shape.fill(LinearGradient(colors: [LG.accentHi, LG.accent], startPoint: .top, endPoint: .bottom))
+                } else if reduceTransparency {
+                    shape.fill(Color(.secondarySystemBackground))
+                } else {
+                    shape.fill(LG.scrim(scheme)).background(.thinMaterial, in: shape)
+                }
+            }
+            .overlay(shape.strokeBorder(LG.rim(scheme), lineWidth: 1))
+            .overlay(alignment: .top) {
+                shape.fill(LinearGradient(colors: [.white.opacity(0.35), .clear], startPoint: .top, endPoint: .center))
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: .black.opacity(0.12), radius: pressed ? 8 : 16, x: 0, y: pressed ? 4 : 8)
+            .scaleEffect(pressed &amp;&amp; !reduceMotion ? 0.97 : 1)
+            .opacity(isEnabled ? 1 : 0.45)
+            .contentShape(shape)
+            .animation(reduceMotion ? nil : LG.spring, value: pressed)
+    }
+}
+
+extension ButtonStyle where Self == MorphingLiquidButtonStyle {
+    static var liquid: MorphingLiquidButtonStyle { MorphingLiquidButtonStyle() }
+    static var liquidGlass: MorphingLiquidButtonStyle { MorphingLiquidButtonStyle(prominent: false) }
+}
+
+// MARK: - Usage
+
+#Preview {
+    ZStack {
+        LinearGradient(colors: [.teal, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+        VStack(spacing: 16) {
+            LiquidGlassCard {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(&quot;Follow-ups due&quot;).font(.headline)
+                    Text(&quot;3 today, 1 overdue&quot;).foregroundStyle(.secondary)
+                }
+            }
+            Button(&quot;Record a visit&quot;) {}.buttonStyle(.liquid)
+            Button(&quot;View all&quot;) {}.buttonStyle(.liquidGlass)
+        }
+        .padding()
+    }
+}
+</code></pre></div>
+  <div role="tabpanel" id="c-dart" aria-labelledby="t-dart" hidden><pre><code>// Liquid Glass design system for Flutter: LiquidGlassCard and
+// MorphingLiquidButton. Flutter 3.27+. Not compiled here; run
+// `flutter analyze` before shipping.
+import &#x27;dart:ui&#x27; as ui;
+
+import &#x27;package:flutter/material.dart&#x27;;
+import &#x27;package:flutter/physics.dart&#x27;;
+
+class LG {
+  // Spring: stiffness 350, damping 28, mass 0.8 (zeta 0.84, ~420 ms).
+  static const spring = SpringDescription(mass: 0.8, stiffness: 350, damping: 28);
+  static const cardRadius = 24.0; // 20-28
+  static const buttonHeight = 52.0;
+  static const pressedRadius = 16.0;
+  static const accent = Color(0xFF0B6E4F);
+  static const accentHi = Color(0xFF13946B);
+
+  // CSS blur(px) is a Gaussian standard deviation, so sigma == px.
+  static const blurCard = 16.0, blurOverlay = 24.0, blurModal = 36.0;
+  static const satCard = 1.4, satOverlay = 1.6, satModal = 1.8;
+
+  static bool dark(BuildContext c) =&gt; Theme.of(c).brightness == Brightness.dark;
+
+  // Text-bearing scrim, &gt;= 4.5:1 over any backdrop.
+  static Color scrim(BuildContext c) =&gt;
+      dark(c) ? const Color(0xB8121218) : const Color(0xB8FFFFFF); // 0.72
+
+  // Flutter exposes no &quot;Reduce Transparency&quot; flag; high contrast is the
+  // closest system signal, so both fall back to a solid surface.
+  static bool solid(BuildContext c) =&gt; MediaQuery.highContrastOf(c);
+  static bool reduceMotion(BuildContext c) =&gt; MediaQuery.disableAnimationsOf(c);
+
+  static List&lt;Color&gt; rim(BuildContext c) =&gt; dark(c)
+      ? [Colors.white.withValues(alpha: 0.32), Colors.white.withValues(alpha: 0.05)]
+      : [Colors.white.withValues(alpha: 0.45), Colors.white.withValues(alpha: 0.08)];
+
+  static List&lt;BoxShadow&gt; shadow(BuildContext c) =&gt; [
+        BoxShadow(color: Colors.black.withValues(alpha: dark(c) ? 0.45 : 0.12), blurRadius: 32, offset: const Offset(0, 8)),
+        BoxShadow(color: Colors.black.withValues(alpha: dark(c) ? 0.30 : 0.06), blurRadius: 2, offset: const Offset(0, 1)),
+      ];
+
+  // Blur plus a saturation boost in one filter.
+  static ui.ImageFilter glass(double sigma, double saturation) =&gt; ui.ImageFilter.compose(
+        outer: ui.ColorFilter.matrix(_saturation(saturation)),
+        inner: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+      );
+
+  static List&lt;double&gt; _saturation(double s) {
+    const r = 0.2126, g = 0.7152, b = 0.0722;
+    final i = 1 - s;
+    return [
+      r * i + s, g * i, b * i, 0, 0,
+      r * i, g * i + s, b * i, 0, 0,
+      r * i, g * i, b * i + s, 0, 0,
+      0, 0, 0, 1, 0,
+    ];
+  }
+}
+
+enum GlassLevel { card, overlay, modal }
+
+/// Paints the 1px top-left to bottom-right rim on a rounded rectangle.
+class _RimPainter extends CustomPainter {
+  _RimPainter(this.radius, this.colors);
+  final double radius;
+  final List&lt;Color&gt; colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero &amp; size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors).createShader(rect);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter old) =&gt; old.radius != radius || old.colors != colors;
+}
+
+// ---------------------------------------------------------------- Card
+
+class LiquidGlassCard extends StatelessWidget {
+  const LiquidGlassCard({super.key, required this.child, this.level = GlassLevel.card, this.padding = const EdgeInsets.all(20)});
+
+  final Widget child;
+  final GlassLevel level;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(LG.cardRadius);
+    final (sigma, sat) = switch (level) {
+      GlassLevel.card =&gt; (LG.blurCard, LG.satCard),
+      GlassLevel.overlay =&gt; (LG.blurOverlay, LG.satOverlay),
+      GlassLevel.modal =&gt; (LG.blurModal, LG.satModal),
+    };
+    final solid = LG.solid(context);
+
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        // BoxDecoration takes color or gradient, never both.
+        color: solid ? Theme.of(context).colorScheme.surfaceContainerHigh : null,
+        // Inner top-edge sheen fading into the scrim.
+        gradient: solid
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.center,
+                colors: [Colors.white.withValues(alpha: LG.dark(context) ? 0.10 : 0.30), LG.scrim(context)],
+              ),
+      ),
+      child: CustomPaint(
+        foregroundPainter: _RimPainter(LG.cardRadius, LG.rim(context)),
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+
+    return DecoratedBox(
+      // Shadow sits outside the clip.
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: LG.shadow(context)),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: solid ? surface : BackdropFilter(filter: LG.glass(sigma, sat), child: surface),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Button
+
+class MorphingLiquidButton extends StatefulWidget {
+  const MorphingLiquidButton({super.key, required this.label, required this.onPressed, this.prominent = true, this.icon});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool prominent;
+  final Widget? icon;
+
+  @override
+  State&lt;MorphingLiquidButton&gt; createState() =&gt; _MorphingLiquidButtonState();
+}
+
+class _MorphingLiquidButtonState extends State&lt;MorphingLiquidButton&gt; with SingleTickerProviderStateMixin {
+  // 0 = resting pill, 1 = pressed squircle. Unbounded so the spring can
+  // overshoot slightly.
+  late final AnimationController _press = AnimationController.unbounded(vsync: this);
+
+  void _to(double target) {
+    if (LG.reduceMotion(context)) {
+      _press.value = target;
+      return;
+    }
+    _press.animateWith(SpringSimulation(LG.spring, _press.value, target, _press.velocity));
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    final fg = widget.prominent ? Colors.white : Theme.of(context).colorScheme.onSurface;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTapDown: enabled ? (_) =&gt; _to(1) : null,
+        onTapUp: enabled ? (_) =&gt; _to(0) : null,
+        onTapCancel: enabled ? () =&gt; _to(0) : null,
+        onTap: widget.onPressed,
+        child: AnimatedBuilder(
+          animation: _press,
+          builder: (context, child) {
+            final t = _press.value;
+            final r = ui.lerpDouble(LG.buttonHeight / 2, LG.pressedRadius, t)!;
+            final radius = BorderRadius.circular(r);
+            Widget face = Container(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: LG.buttonHeight),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                gradient: widget.prominent
+                    ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [LG.accentHi, LG.accent])
+                    : null,
+                color: widget.prominent ? null : LG.scrim(context),
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: radius,
+                // Specular sheen on the top half.
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.center,
+                  colors: [Colors.white.withValues(alpha: 0.30), Colors.white.withValues(alpha: 0)],
+                ),
+              ),
+              child: CustomPaint(
+                foregroundPainter: _RimPainter(r, LG.rim(context)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (widget.icon != null) ...[widget.icon!, const SizedBox(width: 8)],
+                    Text(widget.label, style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            );
+            if (!widget.prominent &amp;&amp; !LG.solid(context)) {
+              face = ClipRRect(borderRadius: radius, child: BackdropFilter(filter: LG.glass(LG.blurOverlay, LG.satOverlay), child: face));
+            }
+            return Opacity(
+              opacity: enabled ? 1 : 0.45,
+              child: Transform.scale(
+                scale: 1 - 0.03 * t,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(borderRadius: radius, boxShadow: LG.shadow(context)),
+                  child: face,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Usage
+//
+// Stack(children: [
+//   const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+//     gradient: LinearGradient(colors: [Colors.teal, Colors.indigo])))),
+//   Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+//     const LiquidGlassCard(child: Text(&#x27;Follow-ups due: 3 today&#x27;)),
+//     const SizedBox(height: 16),
+//     MorphingLiquidButton(label: &#x27;Record a visit&#x27;, onPressed: () {}),
+//   ])),
+// ])
+</code></pre></div>
+  <button class="copy" type="button" id="copy">Copy this file</button>
+  <p style="font-size:14.5px;color:var(--muted)">Usage. Web: <code>&lt;div class="lg-card" data-level="1"&gt;</code>, <code>&lt;button class="lg-btn"&gt;</code> or <code>lg-btn lg-btn--glass</code>. SwiftUI: <code>LiquidGlassCard { … }</code>, <code>.buttonStyle(.liquid)</code>. Flutter: <code>LiquidGlassCard(child: …)</code>, <code>MorphingLiquidButton(label:, onPressed:)</code>.</p>
+</section>
+
+<section id="pages">
+  <span class="eyebrow">Section 4</span>
+  <h2>Page blueprints</h2>
+  <p>Layers are listed back to front. Glass levels in brackets; no screen exceeds two translucent layers at once.</p>
+  <div class="bp"><div><h3 style="margin-top:0">Splash and onboarding</h3><p class="plat">iOS: no custom splash animation beyond the launch screen; onboarding starts after launch. Android: system SplashScreen API icon first, then the canvas. Let people skip onboarding, and explore before any sign-up when the product allows it.</p></div><ol><li>Animated mesh gradient canvas (no glass; drifts 18 s, static under Reduce Motion)</li><li>3 frosted feature cards, level 1, horizontally paged, 24pt apart</li><li>Page dots on a level 2 capsule</li><li>Morphing CTA pill pinned above the bottom safe area: &quot;Get started&quot; morphs into a squircle on press, then expands into the next screen</li></ol></div><div class="bp"><div><h3 style="margin-top:0">Sign in, sign up, recovery</h3><p class="plat">iOS: &quot;Sign in with Apple&quot; whenever any third-party login is offered; password AutoFill via textContentType. Android: Credential Manager for passkeys and Google; autofill hints. Recovery sends a code or link; the screen states where it went.</p></div><ol><li>Mesh canvas, slowed</li><li>Centred level 2 container, max 420pt wide, 24 padding</li><li>Translucent inputs with labels above, error text below the field, never only colour</li><li>Primary pill; passkey / biometric pill; social pills</li><li>Text links for recovery and sign-up below</li></ol></div><div class="bp"><div><h3 style="margin-top:0">Home and dashboard</h3><p class="plat">iOS 26: system tab bar with minimize-on-scroll. Android: Material 3 navigation bar, edge-to-edge, insets applied. Large title collapses into the inline header on both.</p></div><ol><li>Subtle static gradient background</li><li>Content scroll: summary cards (level 1) in a 2-column grid, then lists on solid-scrim cards</li><li>Horizontal category pills, level 1, scroll-snapped</li><li>Header with progressive blur, level 2</li><li>Floating tab bar, level 2, shrinks on scroll</li></ol></div><div class="bp"><div><h3 style="margin-top:0">Search and lists</h3><p class="plat">iOS: search field in the navigation bar, Cancel on the right. Android: Material search bar that expands into a search view. Empty, loading (skeleton rows) and offline states with Retry.</p></div><ol><li>Background</li><li>List cards on scrim, 72pt minimum rows, pressed state scales .98 with specular at the touch point</li><li>Filter chips, level 1, horizontal</li><li>Sticky search bar, level 2, pinned under the header</li><li>Tab bar, level 2 (search bar and tab bar are the two allowed layers)</li></ol></div><div class="bp"><div><h3 style="margin-top:0">Detail and media</h3><p class="plat">iOS: edge swipe-back keeps working over media; back button top-left. Android: predictive back shrinks the page; system back closes the sheet first. Media gets a dark scrim behind controls for contrast.</p></div><ol><li>Full-bleed hero media under the status bar</li><li>Circular glass back and action buttons, 44pt, level 2, inset by the safe area</li><li>Draggable details sheet, level 3, detents 25% / 60% / 92%</li><li>Tab bar hidden on detail screens</li></ol></div><div class="bp"><div><h3 style="margin-top:0">Profile, settings and checkout</h3><p class="plat">iOS: Apple Pay button style, In-App Purchase for digital goods. Android: Google Pay button, Play Billing for digital goods. Both: in-app account deletion reachable from settings.</p></div><ol><li>Plain background</li><li>Grouped settings panels, level 1, inset grouped, 16pt between groups, 52pt rows</li><li>Liquid toggles at the trailing edge, labels left, high contrast</li><li>Destructive actions (sign out, delete account) in their own last group</li><li>Sticky action bar, level 2, above the home indicator for checkout totals and Pay</li></ol></div>
+</section>
+
+<section id="qa">
+  <span class="eyebrow">Section 5</span>
+  <h2>Implementation and QA checklist</h2>
+  <ul class="check">
+    <li>Blur performance: 60 fps (120 on ProMotion) while scrolling the longest list, measured in Xcode Instruments, Android GPU profiler and Chrome Performance panel on a low-end Android device.</li>
+    <li>No more than two translucent layers visible at once; cards under an open sheet switch to solid.</li>
+    <li>Blur is never animated; only position, scale, opacity and radius animate.</li>
+    <li>Every text and icon on glass meets 4.5:1 (text) and 3:1 (icons) over white, black and the busiest photo in the app, in light and dark.</li>
+    <li>Dynamic Type and Android font scale at 200%: no clipped labels; tab bar labels wrap or hide behind icons with accessibility labels.</li>
+    <li>Safe areas: header below status bar and Dynamic Island, tab bar and sheets above the home indicator and Android gesture bar, landscape side insets respected.</li>
+    <li>Reduce Transparency, Increase Contrast and Android high-contrast text: all glass becomes solid and rims become 1px solid borders.</li>
+    <li>Reduce Motion: springs, specular tracking and background drift off; navigation uses cross-fades.</li>
+    <li>Browsers without <code>backdrop-filter</code> and Android without blur get solid surfaces, checked with the fallback forced on.</li>
+    <li>Focus: visible 3px ring on every control; sheets and dialogs trap focus and return it on close.</li>
+    <li>Touch targets at least 44×44pt (iOS) and 48×48dp (Android), 8pt apart.</li>
+    <li>Screen readers: tab items, grabber, toggles and icon buttons have labels and roles; the compact tab pill still announces all destinations.</li>
+  </ul>
+</section>
+</div>
+
+<script>
+// Moves the specular highlight with the pointer, or with scroll on touch
+// screens (no motion-sensor permission needed). Skipped for Reduce Motion.
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const surfaces = () => document.querySelectorAll('.lg-card, .lg-btn');
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    for (const el of surfaces()) {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--lg-mx', `${((e.clientX - r.left) / r.width) * 100}%`);
+      el.style.setProperty('--lg-my', `${((e.clientY - r.top) / r.height) * 100}%`);
+    }
+  }, { passive: true });
+  let queued = false;
+  addEventListener('scroll', () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      for (const el of surfaces()) {
+        const r = el.getBoundingClientRect();
+        const t = Math.min(1, Math.max(0, r.top / innerHeight));
+        el.style.setProperty('--lg-my', `${-20 + t * 40}%`);
+      }
+    });
+  }, { passive: true });
+})();
+
+(() => {
+  const $ = (s) => document.querySelector(s);
+  // Reduce Transparency preview
+  const rt = $('#rt'), rs = $('#rt-state');
+  rt.addEventListener('click', () => { const on = document.body.classList.toggle('no-glass'); rt.textContent = on ? 'Turn glass back on' : 'Preview Reduce Transparency'; rs.textContent = on ? 'Solid surfaces' : 'Glass on'; });
+  // Segmented controls
+  document.querySelectorAll('.seg').forEach((seg) => {
+    const btns = [...seg.querySelectorAll('button')], thumb = seg.querySelector('.thumb');
+    const place = () => { const i = btns.findIndex((b) => b.getAttribute('aria-pressed') === 'true'); thumb.style.width = `calc((100% - 8px) / ${btns.length})`; thumb.style.transform = `translateX(${i * 100}%)`; };
+    btns.forEach((b) => b.addEventListener('click', () => { btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); place(); }));
+    place();
+  });
+  // Toggles
+  document.querySelectorAll('.toggle').forEach((t) => t.addEventListener('click', () => t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true'))));
+  // Shrinking tab bar
+  const sc = $('#ph-scroll'), tab = $('#ph-tab'); let last = 0, down = 0;
+  sc.addEventListener('scroll', () => { const y = sc.scrollTop, d = y - last; last = y; if (y < 8) { tab.classList.remove('compact'); down = 0; return; }
+    if (d > 0) { down += d; if (down > 24) tab.classList.add('compact'); } else { down = 0; tab.classList.remove('compact'); } }, { passive: true });
+  // Sheet
+  // Sheet: the tab bar hides while it is open, keeping two glass layers.
+  const sheet = $('#ph-sheet'), grab = $('#ph-grab'), opener = $('#ph-open'), phone = sheet.closest('.phone');
+  const setSheet = (o) => { sheet.classList.toggle('open', o); phone.classList.toggle('sheet-open', o); opener.setAttribute('aria-expanded', String(o)); opener.textContent = o ? 'Close the details sheet' : 'Open the details sheet'; if (o) grab.focus({ preventScroll: true }); };
+  opener.addEventListener('click', () => setSheet(!sheet.classList.contains('open')));
+  grab.addEventListener('click', () => { setSheet(false); opener.focus({ preventScroll: true }); });
+  // Code tabs and copy
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  tabs.forEach((t) => t.addEventListener('click', () => { tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', String(on)); document.getElementById(x.getAttribute('aria-controls')).hidden = !on; }); }));
+  $('#copy').addEventListener('click', async (e) => {
+    const panel = document.querySelector('[role=tabpanel]:not([hidden]) code'); const btn = e.currentTarget;
+    try { await navigator.clipboard.writeText(panel.textContent); btn.textContent = 'Copied'; }
+    catch { const r = document.createRange(); r.selectNodeContents(panel); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = 'Selected: press Ctrl+C or Cmd+C'; }
+    setTimeout(() => (btn.textContent = 'Copy this file'), 2500);
+  });
+})();
+</script>
