@@ -3,6 +3,7 @@ import { Text, View, Linking } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Field, Notice, Screen } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { afterSignInRoute } from '../lib/flow';
 import { color, type } from '../theme';
 
 export default function Login() {
@@ -22,7 +23,8 @@ export default function Login() {
     setBusy(true);
     try {
       await auth.signIn(server.trim(), email.trim(), password);
-      router.replace('/(tabs)');
+      // Step 4: home (pricing is a pending decision; see afterSignInRoute).
+      router.replace(afterSignInRoute());
     } catch (e) {
       setError((e as Error).message);
     } finally {

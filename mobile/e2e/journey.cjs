@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const S = process.argv[2] ?? '.'; let pass=0, fail=0;
 const ok=(c,m)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+m)};
 (async()=>{
- const b=await chromium.launch(); const p=global.P=await b.newPage({viewport:{width:390,height:844}});
+ const b=await chromium.launch(); const ctx0=await b.newContext({viewport:{width:390,height:844}}); await ctx0.addInitScript(()=>localStorage.setItem('asha.introSeen','1')); const p=global.P=await ctx0.newPage();
  const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await p.goto('http://localhost:8081/'); 
  await p.getByLabel('Email').fill('asha1@demo.asha-scribe.test');
@@ -38,7 +38,7 @@ const ok=(c,m)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+m)};
  await p.evaluate(()=>sessionStorage.clear()); await p.reload(); await p.getByLabel('Password').waitFor({timeout:10000}); ok(true,'signed-out reload goes to sign-in');
  // Account deletion, end to end, on a fresh synthetic worker.
  const em=`del.${Date.now()}@e2e.asha-scribe.test`;
- const w=await b.newPage(); await w.goto('http://localhost:3100/signup');
+ const w=await ctx0.newPage(); await w.goto('http://localhost:3100/signup');
  await w.getByLabel('Full name').fill('Delete Test (synthetic)'); await w.getByLabel('Email').fill(em); await w.getByLabel('Password').fill('delete-test-pass-1');
  await w.getByRole('button',{name:/create|sign up/i}).click(); await w.waitForURL(u=>!u.pathname.startsWith('/signup'),{timeout:15000}); await w.close();
  await p.getByLabel('Email').fill(em); await p.getByLabel('Password').fill('delete-test-pass-1'); await p.getByRole('button',{name:/sign in/i}).click();

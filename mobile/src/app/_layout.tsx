@@ -8,12 +8,15 @@ import { color } from '../theme';
 
 // Sends a signed-out person to sign-in from any screen, including a
 // deep link or a reload, once the saved session has been checked.
+// Screens a signed-out person may see: the entry flow.
+const SIGNED_OUT_ROUTES = new Set(['welcome', 'onboarding', 'login']);
+
 function SignedOutRedirect() {
   const { ready, user } = useAuth();
   const segments = useSegments();
   const first = segments[0] as string | undefined;
   useEffect(() => {
-    if (ready && !user && first && first !== 'login') router.replace('/login');
+    if (ready && !user && first && !SIGNED_OUT_ROUTES.has(first)) router.replace('/login');
   }, [ready, user, first]);
   return null;
 }
@@ -37,7 +40,9 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="review" options={{ title: 'Review and save' }} />
           <Stack.Screen name="visit/[id]" options={{ title: 'Visit' }} />

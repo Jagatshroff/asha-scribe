@@ -1,17 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../lib/auth';
+import { introSeen } from '../lib/flow';
 import { color } from '../theme';
 
-// Sends the person to sign-in or to their dashboard once the saved
-// session has been checked with the server.
+// Launch router. First launch: welcome. Later launches: sign-in, or home
+// when the saved session is still valid.
 export default function Start() {
   const { ready, user } = useAuth();
+  const [intro, setIntro] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!ready) return;
-    router.replace(user ? '/(tabs)' : '/login');
-  }, [ready, user]);
+    introSeen().then(setIntro);
+  }, []);
+  useEffect(() => {
+    if (!ready || intro === null) return;
+    if (user) router.replace('/(tabs)');
+    else router.replace(intro ? '/login' : '/welcome');
+  }, [ready, user, intro]);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.canvas }}>
       <ActivityIndicator color={color.brand} accessibilityLabel="Loading" />
