@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+let pass=0, fail=0; const ok=(c,m)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+m)};
+async function as(b, email, pw){ const p=await (await b.newContext()).newPage(); let dialog=false; p.on('dialog',d=>{dialog=true;d.dismiss()});
+  await p.goto('http://localhost:3100/login'); await p.getByLabel('Email').fill(email); await p.getByLabel('Password').fill(pw); await p.getByRole('button',{name:/sign in/i}).click(); await p.waitForLoadState('networkidle'); p.dialogFired=()=>dialog; return p; }
+const status = async (p, path) => { const r = await p.goto('http://localhost:3100'+path); return { code: r.status(), url: new URL(p.url()).pathname, body: await p.textContent('body') }; };
+(async()=>{ const b=await chromium.launch();
+ const w=await as(b,'asha1@demo.asha-scribe.test','demo-worker-pass');
+ let r=await status(w,'/visits/2688e8a4-bb42-43fd-8463-946c92d37bc0'); ok(r.body.includes('<img src=x onerror=alert(1)>') && !w.dialogFired(),'W-01 stored XSS payload renders as text, no script runs');
+ r=await status(w,'/visits/c929ba73-0492-4b61-a541-2180d345ebde'); ok(!r.body.includes('(synthetic)') || /not found|could not|404/i.test(r.body),'W-02 worker A cannot open worker B visit by URL ('+r.code+' '+r.url+')');
+ r=await status(w,'/admin'); ok(r.url!=='/admin' || /not allowed|forbidden|access/i.test(r.body),'W-03 worker cannot open /admin ('+r.url+')');
+ r=await status(w,'/supervisor'); ok(r.url!=='/supervisor' || /not allowed|forbidden/i.test(r.body),'W-04 worker cannot open /supervisor ('+r.url+')');
+ const s=await as(b,'supervisor@demo.asha-scribe.test','demo-supervisor-pass');
+ r=await status(s,'/supervisor/f07faf45-6e65-46ef-bf7e-181281e212fc'); ok(!/demo worker 3|asha3/i.test(r.body) || /not assigned|not found|forbidden/i.test(r.body),'W-05 supervisor cannot open unassigned worker ('+r.code+' '+r.url+')');
+ r=await status(s,'/supervisor/3fea04ca-dcda-41c3-8527-53513a95377a'); ok(r.code===200 && r.url==='/supervisor/3fea04ca-dcda-41c3-8527-53513a95377a','W-06 supervisor CAN open assigned worker (positive)');
+ r=await status(s,'/admin'); ok(r.url!=='/admin' || /not allowed|forbidden/i.test(r.body),'W-07 supervisor cannot open /admin ('+r.url+')');
+ r=await status(s,'/visits/new'); ok(r.url!=='/visits/new' || /not allowed|forbidden|only ASHA/i.test(r.body),'W-08 supervisor cannot open record-a-visit ('+r.url+')');
+ const a=await as(b,'admin@demo.asha-scribe.test','demo-admin-pass');
+ r=await status(a,'/visits/2688e8a4-bb42-43fd-8463-946c92d37bc0'); ok(!r.body.includes('onerror'),'W-09 admin cannot read patient visit ('+r.code+' '+r.url+')');
+ const anon=await (await b.newContext()).newPage(); const rr=await anon.goto('http://localhost:3100/visits'); ok(new URL(anon.url()).pathname==='/login','W-10 anonymous /visits goes to sign-in');
+ console.log(pass+' passed, '+fail+' failed'); await b.close(); process.exit(fail?1:0) })();

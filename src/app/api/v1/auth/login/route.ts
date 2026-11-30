@@ -3,7 +3,8 @@ import { fail, json, preflight, readJson } from '@/lib/server/api.ts';
 import { withSession } from '@/lib/server/db.ts';
 import { hashToken, newSessionToken, sessionTtlHours } from '@/lib/server/session.ts';
 import { loginSchema } from '@/lib/core/auth-schemas.ts';
-import { clientKeyFrom, loginGuard, trustProxy } from '@/lib/core/login-guard.ts';
+import { clientKeyFrom, trustProxy } from '@/lib/core/login-guard.ts';
+import { loginLimiter } from '@/lib/server/rate-limit.ts';
 
 export const OPTIONS = preflight;
 
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
   const { email, password } = parsed.data;
 
   const ip = clientKeyFrom((n) => req.headers.get(n), trustProxy());
-  const wait = loginGuard.check(email, ip);
+  const wait = await loginLimiter.check(email, ip);
   if (wait > 0) return fail(req, 429, `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`);
 
   const token = newSessionToken();
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
       return u.rows[0] ?? null;
     });
     if (!result) return fail(req, 401, 'The email or password is incorrect.');
-    loginGuard.succeeded(email, ip);
+    await loginLimiter.succeeded(email, ip);
     return json(req, {
       token,
       expiresInHours: sessionTtlHours(),

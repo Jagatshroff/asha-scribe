@@ -1,0 +1,72 @@
+== tables: rls enabled / forced / owner
+audit_events | t | t | asha_owner
+follow_ups | t | t | asha_owner
+schema_migrations | f | f | asha_owner
+sessions | t | t | asha_owner
+supervisor_assignments | t | t | asha_owner
+users | t | t | asha_owner
+visits | t | t | asha_owner
+== table grants to asha_app / PUBLIC
+audit_events | asha_app | SELECT
+follow_ups | asha_app | DELETE,INSERT,SELECT,UPDATE
+supervisor_assignments | asha_app | SELECT
+visits | asha_app | DELETE,INSERT,SELECT,UPDATE
+== column grants (users)
+asha_app | SELECT | id,role,email,full_name,is_active,preferred_language,created_at,updated_at
+asha_app | UPDATE | full_name,preferred_language
+== policies
+audit_events | audit_select_admin | SELECT | {asha_app}
+follow_ups | follow_ups_delete | DELETE | {asha_app}
+follow_ups | follow_ups_insert | INSERT | {asha_app}
+follow_ups | follow_ups_select | SELECT | {asha_app}
+follow_ups | follow_ups_update | UPDATE | {asha_app}
+supervisor_assignments | assignments_select | SELECT | {asha_app}
+users | users_select | SELECT | {asha_app}
+users | users_update_self | UPDATE | {asha_app}
+visits | visits_delete | DELETE | {asha_app}
+visits | visits_insert | INSERT | {asha_app}
+visits | visits_select | SELECT | {asha_app}
+visits | visits_update | UPDATE | {asha_app}
+== functions: secdef, config, asha_app can execute
+account_delete_self | t | search_path=public, extensions, pg_temp | t
+admin_assign_supervisor | t | search_path=public, extensions, pg_temp | t
+admin_require | t | search_path=public, extensions, pg_temp | f
+admin_set_user_active | t | search_path=public, extensions, pg_temp | t
+admin_set_user_role | t | search_path=public, extensions, pg_temp | t
+admin_system_stats | t | search_path=public, extensions, pg_temp | t
+admin_unassign_supervisor | t | search_path=public, extensions, pg_temp | t
+app_current_role | t | search_path=public, extensions, pg_temp | t
+app_current_user_id | t | search_path=public, extensions, pg_temp | t
+app_is_supervisor_of | t | search_path=public, extensions, pg_temp | t
+audit_row_change | t | search_path=public, extensions, pg_temp | f
+auth_login | t | search_path=public, extensions, pg_temp | t
+auth_logout | t | search_path=public, extensions, pg_temp | t
+auth_register | t | search_path=public, extensions, pg_temp | t
+touch_updated_at | f | NONE | f
+== role attributes
+asha_owner | f | t | f | f | f
+asha_app | f | f | f | f | t
+== schema create rights for asha_app
+public | f
+extensions | f
+== listen / ssl / password_encryption
+localhost
+on
+scram-sha-256
+== indexes
+audit_events | audit_events_created_idx
+audit_events | audit_events_pkey
+follow_ups | follow_ups_pkey
+follow_ups | follow_ups_worker_status_idx
+follow_ups | follow_ups_visit_action_key
+schema_migrations | schema_migrations_pkey
+sessions | sessions_user_idx
+sessions | sessions_pkey
+supervisor_assignments | supervisor_assignments_worker_idx
+supervisor_assignments | supervisor_assignments_pkey
+users | users_pkey
+users | users_email_key
+visits | visits_worker_date_idx
+visits | visits_worker_id_client_request_id_key
+visits | visits_pkey
+visits | visits_id_worker_id_key

@@ -43,7 +43,8 @@ export default function RootLayout() {
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          {/* Title gives the back button a real accessible name ("Home"), not the route group "(tabs)". */}
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
           <Stack.Screen name="review" options={{ title: 'Review and save' }} />
           <Stack.Screen name="visit/[id]" options={{ title: 'Visit' }} />
         </Stack>

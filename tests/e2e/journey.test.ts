@@ -53,7 +53,11 @@ test('worker journey: describe, review, confirm, save, follow up, track', async 
   const save = a.locator('button:has-text("Save visit")');
   assert.ok(await save.isDisabled(), 'save must wait for review');
   await a.check('input[type=checkbox]');
-  await a.click('button:has-text("Save without a date")');
+  // Resolve every ambiguous date. How many there are depends on the day the
+  // test runs (on a Monday, "on Monday" is ambiguous too).
+  while ((await a.locator('button:has-text("Save without a date")').count()) > 0) {
+    await a.locator('button:has-text("Save without a date")').first().click();
+  }
   assert.ok(await save.isEnabled());
   // Two clicks before React can disable the button: one visit only.
   await save.evaluate((b: HTMLButtonElement) => {

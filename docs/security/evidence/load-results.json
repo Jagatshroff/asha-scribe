@@ -1,0 +1,218 @@
+[
+  {
+    "vus": 10,
+    "seconds": 50,
+    "requests": 213,
+    "rps": 4.3,
+    "errorPct": 0,
+    "p50": 13,
+    "p95": 29,
+    "p99": 45,
+    "endpoints": {
+      "GET /dashboard": {
+        "n": 38,
+        "p50": 23,
+        "p95": 37,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /follow-ups": {
+        "n": 35,
+        "p50": 12,
+        "p95": 20,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /visits?q": {
+        "n": 35,
+        "p50": 11,
+        "p95": 17,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /extract": {
+        "n": 35,
+        "p50": 10,
+        "p95": 21,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /visits": {
+        "n": 35,
+        "p50": 15,
+        "p95": 44,
+        "err": 0,
+        "codes": {}
+      },
+      "POST complete": {
+        "n": 35,
+        "p50": 12,
+        "p95": 21,
+        "err": 0,
+        "codes": {}
+      }
+    }
+  },
+  {
+    "vus": 25,
+    "seconds": 51.4,
+    "requests": 554,
+    "rps": 10.8,
+    "errorPct": 0,
+    "p50": 12,
+    "p95": 25,
+    "p99": 32,
+    "endpoints": {
+      "GET /dashboard": {
+        "n": 94,
+        "p50": 21,
+        "p95": 32,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /follow-ups": {
+        "n": 92,
+        "p50": 11,
+        "p95": 18,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /visits?q": {
+        "n": 92,
+        "p50": 10,
+        "p95": 15,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /extract": {
+        "n": 92,
+        "p50": 9,
+        "p95": 16,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /visits": {
+        "n": 92,
+        "p50": 14,
+        "p95": 24,
+        "err": 0,
+        "codes": {}
+      },
+      "POST complete": {
+        "n": 92,
+        "p50": 11,
+        "p95": 16,
+        "err": 0,
+        "codes": {}
+      }
+    }
+  },
+  {
+    "vus": 50,
+    "seconds": 51.8,
+    "requests": 1077,
+    "rps": 20.8,
+    "errorPct": 0,
+    "p50": 11,
+    "p95": 28,
+    "p99": 36,
+    "endpoints": {
+      "GET /dashboard": {
+        "n": 187,
+        "p50": 23,
+        "p95": 33,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /follow-ups": {
+        "n": 178,
+        "p50": 10,
+        "p95": 19,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /visits?q": {
+        "n": 178,
+        "p50": 10,
+        "p95": 16,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /extract": {
+        "n": 178,
+        "p50": 9,
+        "p95": 17,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /visits": {
+        "n": 178,
+        "p50": 14,
+        "p95": 29,
+        "err": 0,
+        "codes": {}
+      },
+      "POST complete": {
+        "n": 178,
+        "p50": 10,
+        "p95": 19,
+        "err": 0,
+        "codes": {}
+      }
+    }
+  },
+  {
+    "vus": 100,
+    "seconds": 52.6,
+    "requests": 2145,
+    "rps": 40.8,
+    "errorPct": 0,
+    "p50": 10,
+    "p95": 30,
+    "p99": 42,
+    "endpoints": {
+      "GET /dashboard": {
+        "n": 385,
+        "p50": 24,
+        "p95": 39,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /follow-ups": {
+        "n": 352,
+        "p50": 10,
+        "p95": 20,
+        "err": 0,
+        "codes": {}
+      },
+      "GET /visits?q": {
+        "n": 352,
+        "p50": 8,
+        "p95": 18,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /extract": {
+        "n": 352,
+        "p50": 7,
+        "p95": 17,
+        "err": 0,
+        "codes": {}
+      },
+      "POST /visits": {
+        "n": 352,
+        "p50": 12,
+        "p95": 24,
+        "err": 0,
+        "codes": {}
+      },
+      "POST complete": {
+        "n": 352,
+        "p50": 9,
+        "p95": 18,
+        "err": 0,
+        "codes": {}
+      }
+    }
+  }
+]

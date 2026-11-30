@@ -12,8 +12,9 @@ import {
   setSessionCookie,
 } from '@/lib/server/session.ts';
 import { fieldErrors, loginSchema, signupSchema, type FieldErrors } from '@/lib/core/auth-schemas.ts';
-import { RateLimiter } from '@/lib/core/rate-limit.ts';
-import { clientKeyFrom, loginGuard, trustProxy } from '@/lib/core/login-guard.ts';
+import { safeNext } from '@/lib/core/safe-next.ts';
+import { clientKeyFrom, trustProxy } from '@/lib/core/login-guard.ts';
+import { loginLimiter, signupLimiter } from '@/lib/server/rate-limit.ts';
 import { homePathFor, isRole } from '@/lib/core/roles.ts';
 
 export type AuthFormState = {
@@ -23,20 +24,12 @@ export type AuthFormState = {
 };
 
 // 5 attempts per email and 20 per client address, each per 15 minutes.
-// Sign-ups per device; without a trusted proxy all clients share one key.
-const signups = new RateLimiter(20, 15 * 60_000);
-const sharedSignups = new RateLimiter(100, 15 * 60_000);
 
 async function clientKey(): Promise<string> {
   const h = await headers();
   return clientKeyFrom((n) => h.get(n), trustProxy());
 }
 
-function safeNext(value: FormDataEntryValue | null): string | null {
-  // Only same-site relative paths, so the login form cannot become an open redirect.
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return null;
-  return value;
-}
 
 // Creates the session and reads the user's role in one transaction. The new
 // cookie only exists on the outgoing response, so the role cannot be read
@@ -66,7 +59,7 @@ export async function logIn(_prev: AuthFormState, formData: FormData): Promise<A
 
   const { email, password } = parsed.data;
   const ip = await clientKey();
-  const wait = loginGuard.check(email, ip);
+  const wait = await loginLimiter.check(email, ip);
   if (wait > 0) {
     return {
       message: `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`,
@@ -84,7 +77,7 @@ export async function logIn(_prev: AuthFormState, formData: FormData): Promise<A
     // One message for wrong email and wrong password, so accounts cannot be probed.
     return { message: 'The email or password is incorrect.', values: { email } };
   }
-  loginGuard.succeeded(email, ip);
+  await loginLimiter.succeeded(email, ip);
 
   const next = safeNext(formData.get('next'));
   redirect(next ?? (isRole(session.role) ? homePathFor(session.role) : '/dashboard'));
@@ -102,7 +95,7 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values: keep };
 
   const ip = await clientKey();
-  if (!(ip === 'direct' ? sharedSignups : signups).attempt(ip)) {
+  if ((await signupLimiter.check(ip)) > 0) {
     return { message: 'Too many attempts from this device. Try again later.', values: keep };
   }
 

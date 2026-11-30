@@ -1,14 +1,14 @@
 import 'server-only';
 import { withSession } from './db.ts';
 import { currentTokenHashHex } from './session.ts';
-import { loginGuard } from '../core/login-guard.ts';
+import { loginLimiter } from './rate-limit.ts';
 
 export type DeleteResult = { ok: true } | { ok: false; status: number; message: string };
 
 // Deletes the signed-in user's account (see db/migrations/003). The password
 // check shares the sign-in attempt limits, so it cannot be used to guess.
 export async function deleteOwnAccount(email: string, password: string, client: string): Promise<DeleteResult> {
-  const wait = loginGuard.check(email, client);
+  const wait = await loginLimiter.check(email, client);
   if (wait > 0) return { ok: false, status: 429, message: `Too many attempts. Try again in ${Math.ceil(wait / 60)} minute(s).` };
   const tokenHash = await currentTokenHashHex();
   if (!tokenHash) return { ok: false, status: 401, message: 'Sign in again.' };

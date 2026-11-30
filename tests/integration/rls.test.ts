@@ -228,3 +228,28 @@ describe('account deletion', () => {
     await denied(q(null, "select account_delete_self('x')"), /not_signed_in/);
   });
 });
+
+describe('shared rate limits (F-02)', () => {
+  test('40 concurrent hits against a limit of 5 allow exactly 5', async () => {
+    const key = `it:${run}:concurrency`;
+    const waits = await Promise.all(
+      Array.from({ length: 40 }, () => q<{ w: number }>(null, 'select rate_limit_hit($1, 5, 900) as w', [key]).then((r) => r.rows[0]!.w)),
+    );
+    assert.equal(waits.filter((w) => w === 0).length, 5);
+    assert.ok(waits.filter((w) => w > 0).every((w) => w <= 900));
+  });
+
+  test('reset clears one key only', async () => {
+    const a = `it:${run}:a`, b = `it:${run}:b`;
+    for (let i = 0; i < 3; i++) await q(null, 'select rate_limit_hit($1, 2, 900)', [a]);
+    await q(null, 'select rate_limit_hit($1, 1, 900)', [b]);
+    await q(null, 'select rate_limit_reset($1)', [a]);
+    assert.equal((await q<{ w: number }>(null, 'select rate_limit_hit($1, 2, 900) as w', [a])).rows[0]!.w, 0);
+    assert.ok((await q<{ w: number }>(null, 'select rate_limit_hit($1, 1, 900) as w', [b])).rows[0]!.w > 0);
+  });
+
+  test('the app role cannot read or edit the counters directly', async () => {
+    await denied(q(null, 'select * from rate_limits'), /permission denied/);
+    await denied(q(null, 'delete from rate_limits'), /permission denied/);
+  });
+});
