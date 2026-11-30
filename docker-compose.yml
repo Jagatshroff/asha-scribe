@@ -35,6 +35,10 @@ services:
       # Set to true when the app is served over https.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Clerk sign-in. Empty keys: the app starts and explains what to set.
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
+      ALLOW_SELF_SIGNUP: ${ALLOW_SELF_SIGNUP:-true}
     ports:
       - "3000:3000"
 

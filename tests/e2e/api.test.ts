@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { clerkSession, clerkToken, revokeSession } from './clerk.ts';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
 
@@ -22,27 +23,28 @@ async function call(path: string, opts: { method?: string; token?: string; body?
   return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
 }
 
-async function login(email: string, password: string) {
-  const r = await call('/auth/login', { body: { email, password } });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  return r.body.token as string;
-}
+// Passwords are checked by Clerk; the API sees only Clerk session tokens.
+const login = (email: string, _password?: string) => clerkToken(email);
 
-test('sign-in rejects a wrong password with one generic message', async () => {
-  const r = await call('/auth/login', { body: { email: 'asha1@demo.asha-scribe.test', password: 'wrong-password' } });
-  assert.equal(r.status, 401);
-  assert.equal(r.body.error, 'The email or password is incorrect.');
+test('a tampered or foreign token is refused', async () => {
+  const token = await login('asha1+clerk_test@example.com');
+  const [h, p, s] = token.split('.');
+  const claims = JSON.parse(Buffer.from(p!, 'base64url').toString());
+  const forged = `${h}.${Buffer.from(JSON.stringify({ ...claims, sub: 'user_forged000000' })).toString('base64url')}.${s}`;
+  assert.equal((await call('/me', { token: forged })).status, 401);
+  assert.equal((await call('/me', { token: token.slice(0, -2) + 'xx' })).status, 401);
+  assert.equal((await call('/me', { token: 'not-a-real-token-at-all-xxxxxxxxxx' })).status, 401);
 });
 
 test('every data route needs a bearer token; a cookie alone is refused', async () => {
   assert.equal((await call('/dashboard')).status, 401);
-  const token = await login('asha1@demo.asha-scribe.test', 'demo-worker-pass');
-  const cookieOnly = await call('/dashboard', { headers: { cookie: `asha_session=${token}` } });
+  const token = await login('asha1+clerk_test@example.com', 'demo-worker-pass');
+  const cookieOnly = await call('/dashboard', { headers: { cookie: `__session=${token}` } });
   assert.equal(cookieOnly.status, 401, 'cookie-only API calls must fail (no CSRF)');
 });
 
 test('worker flow: extract, save once, see it, complete and reopen a follow-up', async () => {
-  const token = await login('asha1@demo.asha-scribe.test', 'demo-worker-pass');
+  const token = await login('asha1+clerk_test@example.com', 'demo-worker-pass');
   const me = await call('/me', { token });
   assert.equal(me.body.user.role, 'asha_worker');
 
@@ -86,26 +88,32 @@ test('worker flow: extract, save once, see it, complete and reopen a follow-up',
   assert.equal((await call(`/follow-ups/${fu.id}/reopen`, { token, method: 'POST' })).status, 200);
 
   // Another worker cannot read or change it.
-  const other = await login('asha2@demo.asha-scribe.test', 'demo-worker-pass');
+  const other = await login('asha2+clerk_test@example.com', 'demo-worker-pass');
   assert.equal((await call(`/visits/${first.body.visitId}`, { token: other })).status, 404);
   assert.equal((await call(`/follow-ups/${fu.id}/complete`, { token: other, method: 'POST' })).status, 404);
 });
 
 test('supervisors and admins are refused the worker API', async () => {
-  const sup = await login('supervisor@demo.asha-scribe.test', 'demo-supervisor-pass');
+  const sup = await login('supervisor+clerk_test@example.com', 'demo-supervisor-pass');
   assert.equal((await call('/dashboard', { token: sup })).status, 403);
-  const adm = await login('admin@demo.asha-scribe.test', 'demo-admin-pass');
+  const adm = await login('admin+clerk_test@example.com', 'demo-admin-pass');
   assert.equal((await call('/visits', { token: adm })).status, 403);
 });
 
-test('sign-out kills the token at once', async () => {
-  const token = await login('asha1@demo.asha-scribe.test', 'demo-worker-pass');
+test('a revoked Clerk session is refused once its token expires (at most 60 s)', { timeout: 120_000 }, async () => {
+  const { sessionId, token } = await clerkSession('asha1+clerk_test@example.com');
   assert.equal((await call('/me', { token })).status, 200);
-  await call('/auth/logout', { token, method: 'POST' });
-  assert.equal((await call('/me', { token })).status, 401);
+  await revokeSession(sessionId);
+  const t0 = Date.now();
+  let status = 200;
+  while (status === 200 && Date.now() - t0 < 90_000) {
+    await new Promise((r) => setTimeout(r, 5000));
+    status = (await call('/me', { token })).status;
+  }
+  assert.equal(status, 401, 'revoked session still accepted after 90 s');
 });
 
 test('cross-origin access only for allow-listed origins', async () => {
-  const evil = await call('/auth/login', { method: 'OPTIONS', headers: { origin: 'https://evil.example' } });
+  const evil = await call('/me', { method: 'OPTIONS', headers: { origin: 'https://evil.example' } });
   assert.equal(evil.headers.get('access-control-allow-origin'), null);
 });

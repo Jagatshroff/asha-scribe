@@ -6,6 +6,8 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { clerk, clerkSetup, setupClerkTestingToken } from '@clerk/testing/playwright';
+import { createClerkUser, deleteClerkUser } from './clerk.ts';
 
 const require = createRequire(import.meta.url);
 type PW = typeof import('playwright');
@@ -18,26 +20,37 @@ try {
 }
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
+const PUBLISHABLE_KEY = process.env.CLERK_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
 const stamp = Date.now();
 let browser: Awaited<ReturnType<PW['chromium']['launch']>>;
 
+// Each run makes fresh Clerk users (deleted afterwards) and signs them in
+// with Clerk's test helper; their first visit provisions an ASHA worker.
+const created: string[] = [];
 async function signUp(label: string) {
+  const email = `${label}.${stamp}+clerk_test@example.com`;
+  created.push(await createClerkUser(email, `${label} (synthetic)`));
+  return signInAs(email);
+}
+
+async function signInAs(email: string) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
-  await page.goto(`${BASE}/signup`);
-  await page.fill('#fullName', `${label} (synthetic)`);
-  await page.fill('#email', `${label}.${stamp}@e2e.asha-scribe.test`);
-  await page.fill('#password', 'correct-horse-battery');
-  await page.click('button[type=submit]');
-  await page.waitForURL(/\/dashboard/);
+  await setupClerkTestingToken({ page });
+  await page.goto(`${BASE}/login`);
+  await clerk.signIn({ page, emailAddress: email });
+  await page.goto(`${BASE}/`);
+  await page.waitForURL(/\/(dashboard|supervisor|admin)/);
   return page;
 }
 
 before(async () => {
+  await clerkSetup({ publishableKey: PUBLISHABLE_KEY });
   browser = await pw.chromium.launch();
 });
 after(async () => {
   await browser?.close();
+  for (const id of created) await deleteClerkUser(id).catch(() => {});
 });
 
 test('worker journey: describe, review, confirm, save, follow up, track', async () => {
@@ -53,7 +66,11 @@ test('worker journey: describe, review, confirm, save, follow up, track', async 
   const save = a.locator('button:has-text("Save visit")');
   assert.ok(await save.isDisabled(), 'save must wait for review');
   await a.check('input[type=checkbox]');
-  await a.click('button:has-text("Save without a date")');
+  // Resolve every ambiguous date. How many there are depends on the day the
+  // test runs (on a Monday, "on Monday" is ambiguous too).
+  while ((await a.locator('button:has-text("Save without a date")').count()) > 0) {
+    await a.locator('button:has-text("Save without a date")').first().click();
+  }
   assert.ok(await save.isEnabled());
   // Two clicks before React can disable the button: one visit only.
   await save.evaluate((b: HTMLButtonElement) => {
@@ -85,12 +102,7 @@ test('worker journey: describe, review, confirm, save, follow up, track', async 
 });
 
 test('a supervisor sees only assigned workers', async () => {
-  const ctx = await browser.newContext();
-  const s = await ctx.newPage();
-  await s.goto(`${BASE}/login`);
-  await s.fill('#email', 'supervisor@demo.asha-scribe.test');
-  await s.fill('#password', 'demo-supervisor-pass');
-  await s.click('button[type=submit]');
+  const s = await signInAs('supervisor+clerk_test@example.com');
   await s.waitForURL(/\/supervisor/);
   const text = (await s.textContent('main')) ?? '';
   assert.ok(text.includes('Sunita Devi'));

@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { withSession } from './db.ts';
+import { auth } from '@clerk/nextjs/server';
 import { currentTokenHashHex } from './session.ts';
 import { isRole, type Role } from '../core/roles.ts';
 import type { Language } from '../core/languages.ts';
@@ -16,8 +17,8 @@ export type CurrentUser = {
   language: Language;
 };
 
-// Resolves the signed-in user from the session cookie. The database decides
-// who the user is from the session token, and refuses expired or revoked
+// Resolves the signed-in user. Clerk verifies the session; the database maps
+// it to an account, and refuses expired or revoked
 // sessions and deactivated accounts. Memoized for one render pass.
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const tokenHex = await currentTokenHashHex();
@@ -45,13 +46,13 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
-// For pages. A cookie that no longer maps to a session goes through
-// /auth/expired, which clears it; Server Components cannot delete cookies.
+// For pages. Signed in with Clerk but no active account here (deactivated,
+// deleted, or sign-up closed): a page that explains, not a redirect loop.
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (user) return user;
-  const hasCookie = (await currentTokenHashHex()) !== null;
-  redirect(hasCookie ? '/auth/expired' : '/login');
+  const { userId } = await auth();
+  redirect(userId ? '/account-unavailable' : '/login');
 }
 
 export async function requireRole(...roles: Role[]): Promise<CurrentUser> {

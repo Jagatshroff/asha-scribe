@@ -11,7 +11,8 @@ import { color, type } from '../../theme';
 export default function Account() {
   const { user, server, signOut, api } = useAuth();
   const [step, setStep] = useState<'idle' | 'confirm'>('idle');
-  const [password, setPassword] = useState('');
+  const [confirmText, setConfirmText] = useState('');
+  const [reverify, setReverify] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,11 +20,13 @@ export default function Account() {
     setBusy(true);
     setError(null);
     try {
-      await api('/me/delete', { body: { password } });
+      await api('/me/delete', { body: {} });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       // The server has revoked every session; clear this device too.
       await signOut();
     } catch (e) {
+      // Deletion needs a recent sign-in (Clerk reverification, 10 minutes).
+      setReverify(Boolean((e as { reverify?: boolean }).reverify));
       setError((e as Error).message);
       setBusy(false);
     }
@@ -49,7 +52,7 @@ export default function Account() {
         {step === 'idle' ? (
           <>
             <Text style={type.body}>
-              Deleting your account erases your name, email and password and signs you out on every device. This cannot be undone.
+              Deleting your account erases your name and email, removes your sign-in, and signs you out on every device. This cannot be undone.
             </Text>
             <Button label="Delete my account" variant="danger" onPress={() => setStep('confirm')} />
           </>
@@ -60,22 +63,22 @@ export default function Account() {
               tone="warn"
             />
             <Field
-              label="Enter your password to confirm"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="current-password"
-              textContentType="password"
+              label="Type DELETE to confirm"
+              value={confirmText}
+              onChangeText={setConfirmText}
+              autoCapitalize="characters"
+              autoCorrect={false}
             />
             {error ? <Text style={{ color: color.danger, fontSize: 15, fontWeight: '500' }}>{error}</Text> : null}
-            <Button label={busy ? 'Deleting…' : 'Permanently delete account'} variant="danger" disabled={busy || !password} onPress={remove} />
+            {reverify ? <Button label="Sign in again" variant="secondary" onPress={signOut} /> : null}
+            <Button label={busy ? 'Deleting…' : 'Permanently delete account'} variant="danger" disabled={busy || confirmText.trim() !== 'DELETE'} onPress={remove} />
             <Button
               label="Cancel"
               variant="secondary"
               disabled={busy}
               onPress={() => {
                 setStep('idle');
-                setPassword('');
+                setConfirmText('');
                 setError(null);
               }}
             />

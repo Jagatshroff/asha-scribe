@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { logOut } from '@/app/actions/auth.ts';
+import { SignOutButton } from '@clerk/nextjs';
 import { Icon } from '@/components/Icon.tsx';
 import { BottomNav, TopNav, type NavItem } from '@/components/NavLinks.tsx';
 import { Toaster } from '@/components/Toast.tsx';
@@ -55,12 +55,12 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
                 <span className="block text-muted">{ROLE_LABELS[user.role]}</span>
               </span>
             </Link>
-            <form action={logOut}>
-              <button type="submit" className="btn btn-secondary px-3" aria-label="Sign out">
+            <SignOutButton redirectUrl="/login">
+              <button type="button" className="btn btn-secondary px-3" aria-label="Sign out">
                 <Icon name="logout" />
                 <span className="hidden sm:inline">Sign out</span>
               </button>
-            </form>
+            </SignOutButton>
           </div>
         </div>
       </header>

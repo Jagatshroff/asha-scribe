@@ -1,4 +1,4 @@
-// Limits sign-in attempts. Shared by the web form and the JSON API.
+// Sign-in and sign-up attempt limits. Shared by the web form and the JSON API.
 //
 // - The device key comes from X-Forwarded-For only when TRUST_PROXY=true,
 //   and then only from the rightmost entry, which our own proxy appends;
@@ -8,9 +8,12 @@
 // - The tight limit is per account AND device, so a stranger cannot lock a
 //   worker out of their own phone. A looser account-wide cap still slows
 //   guessing spread over many devices.
+// - Production counts in PostgreSQL (src/lib/server/rate-limit.ts), shared by
+//   every app instance. LoginGuard below applies the same rules in memory,
+//   for unit tests only.
 import { RateLimiter, type Clock } from './rate-limit.ts';
 
-const WINDOW = 15 * 60_000;
+export const WINDOW_SECONDS = 15 * 60;
 
 export type HeaderGet = (name: string) => string | null;
 
@@ -23,44 +26,53 @@ export function clientKeyFrom(get: HeaderGet, trustProxy: boolean): string {
 
 export const trustProxy = () => process.env.TRUST_PROXY === 'true';
 
+export type Rule = { key: string; limit: number };
+
+export function loginRules(email: string, client: string): Rule[] {
+  const e = email.trim().toLowerCase();
+  return [
+    { key: `login:ad:${e}|${client}`, limit: 5 },
+    { key: `login:a:${e}`, limit: 30 },
+    { key: `login:d:${client}`, limit: client === 'direct' ? 300 : 20 },
+  ];
+}
+
+export const accountDeviceKey = (email: string, client: string) => loginRules(email, client)[0]!.key;
+
+export function signupRules(client: string): Rule[] {
+  return [{ key: `signup:d:${client}`, limit: client === 'direct' ? 100 : 20 }];
+}
+
+// In-memory implementation of the same rules, for unit tests.
 export class LoginGuard {
-  private readonly accountDevice: RateLimiter;
-  private readonly account: RateLimiter;
-  private readonly device: RateLimiter;
-  private readonly shared: RateLimiter;
+  private readonly limiters = new Map<number, RateLimiter>();
+  private readonly now: Clock;
 
   constructor(now: Clock = Date.now) {
-    this.accountDevice = new RateLimiter(5, WINDOW, now);
-    this.account = new RateLimiter(30, WINDOW, now);
-    this.device = new RateLimiter(20, WINDOW, now);
-    this.shared = new RateLimiter(300, WINDOW, now);
+    this.now = now;
   }
 
-  private keys(email: string, client: string) {
-    const e = email.trim().toLowerCase();
-    return { ad: `${e}|${client}`, a: e, d: client };
+  private limiter(limit: number): RateLimiter {
+    let l = this.limiters.get(limit);
+    if (!l) {
+      l = new RateLimiter(limit, WINDOW_SECONDS * 1000, this.now);
+      this.limiters.set(limit, l);
+    }
+    return l;
   }
 
   // Records one attempt. Returns seconds to wait, or 0 when allowed.
   check(email: string, client: string): number {
-    const { ad, a, d } = this.keys(email, client);
-    const deviceLimiter = client === 'direct' ? this.shared : this.device;
-    const results = [
-      [this.accountDevice.attempt(ad), this.accountDevice, ad],
-      [this.account.attempt(a), this.account, a],
-      [deviceLimiter.attempt(d), deviceLimiter, d],
-    ] as const;
     let wait = 0;
-    for (const [ok, lim, k] of results) if (!ok) wait = Math.max(wait, lim.retryAfterSeconds(k) || 1);
+    for (const r of loginRules(email, client)) {
+      const l = this.limiter(r.limit);
+      if (!l.attempt(r.key)) wait = Math.max(wait, l.retryAfterSeconds(r.key) || 1);
+    }
     return wait;
   }
 
   // After a correct password, forget that account's failures on this device.
   succeeded(email: string, client: string): void {
-    this.accountDevice.reset(this.keys(email, client).ad);
+    this.limiter(5).reset(accountDeviceKey(email, client));
   }
 }
-
-// One guard per server process, shared by the web form and the API so an
-// attacker cannot double their attempts by switching between them.
-export const loginGuard = new LoginGuard();
