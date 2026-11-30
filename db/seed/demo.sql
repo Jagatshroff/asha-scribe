@@ -6,24 +6,24 @@
 
 set search_path = public, extensions, pg_temp;
 
-delete from users where email like '%@demo.asha-scribe.test';
+delete from users where email like '%+clerk_test@example.com';
 
 with today as (select (now() at time zone 'Asia/Kolkata')::date as d),
 new_users as (
   insert into users (email, full_name, password_hash, role, preferred_language)
   values
-    ('admin@demo.asha-scribe.test',      'Demo Administrator',            crypt('demo-admin-pass', gen_salt('bf', 12)),      'admin',       'en-IN'),
-    ('supervisor@demo.asha-scribe.test', 'Meera Rao (demo supervisor)',   crypt('demo-supervisor-pass', gen_salt('bf', 12)), 'supervisor',  'en-IN'),
-    ('asha1@demo.asha-scribe.test',      'Sunita Devi (demo worker)',     crypt('demo-worker-pass', gen_salt('bf', 12)),     'asha_worker', 'en-IN'),
-    ('asha2@demo.asha-scribe.test',      'Kavitha Gowda (demo worker)',   crypt('demo-worker-pass', gen_salt('bf', 12)),     'asha_worker', 'kn-IN'),
-    ('asha3@demo.asha-scribe.test',      'Rekha Yadav (demo, unassigned)', crypt('demo-worker-pass', gen_salt('bf', 12)),    'asha_worker', 'hi-IN')
+    ('admin+clerk_test@example.com',      'Demo Administrator',            crypt('demo-admin-pass', gen_salt('bf', 12)),      'admin',       'en-IN'),
+    ('supervisor+clerk_test@example.com', 'Meera Rao (demo supervisor)',   crypt('demo-supervisor-pass', gen_salt('bf', 12)), 'supervisor',  'en-IN'),
+    ('asha1+clerk_test@example.com',      'Sunita Devi (demo worker)',     crypt('demo-worker-pass', gen_salt('bf', 12)),     'asha_worker', 'en-IN'),
+    ('asha2+clerk_test@example.com',      'Kavitha Gowda (demo worker)',   crypt('demo-worker-pass', gen_salt('bf', 12)),     'asha_worker', 'kn-IN'),
+    ('asha3+clerk_test@example.com',      'Rekha Yadav (demo, unassigned)', crypt('demo-worker-pass', gen_salt('bf', 12)),    'asha_worker', 'hi-IN')
   returning id, email
 )
 insert into supervisor_assignments (supervisor_id, worker_id)
 select s.id, w.id
   from new_users s, new_users w
- where s.email = 'supervisor@demo.asha-scribe.test'
-   and w.email in ('asha1@demo.asha-scribe.test', 'asha2@demo.asha-scribe.test');
+ where s.email = 'supervisor+clerk_test@example.com'
+   and w.email in ('asha1+clerk_test@example.com', 'asha2+clerk_test@example.com');
 
 -- Visits: (worker email, days ago, patient, type, notes, facts json, transcript, language)
 create temporary table demo_visits (
@@ -32,27 +32,27 @@ create temporary table demo_visits (
 ) on commit drop;
 
 insert into demo_visits values
-  ('v1', 'asha1@demo.asha-scribe.test', 0, 'Lakshmi (synthetic)', 'antenatal',
+  ('v1', 'asha1+clerk_test@example.com', 0, 'Lakshmi (synthetic)', 'antenatal',
    'Today I visited Lakshmi. She is seven months pregnant. Her next antenatal check-up is due next week.',
    '[{"label":"Pregnancy stage","value":"7 months","basis":"reported"}]',
    'Today I visited Lakshmi. She is seven months pregnant. Her next antenatal check-up is due next week. I need to follow up with her on Monday.',
    'en-IN'),
-  ('v2', 'asha1@demo.asha-scribe.test', 3, 'Baby of Pooja (synthetic)', 'immunisation',
+  ('v2', 'asha1+clerk_test@example.com', 3, 'Baby of Pooja (synthetic)', 'immunisation',
    'Baby is due for the next vaccination. Mother reports no fever.',
    '[{"label":"Immunisation mentioned","value":"vaccination","basis":"reported"},{"label":"Reported absent","value":"fever","basis":"reported"}]',
    'Visited Pooja. Her baby is due for the next vaccination. She says the baby has no fever.',
    'en-IN'),
-  ('v3', 'asha1@demo.asha-scribe.test', 6, 'Anita (synthetic)', 'postnatal',
+  ('v3', 'asha1+clerk_test@example.com', 6, 'Anita (synthetic)', 'postnatal',
    'Delivered two weeks ago. Weight measured at the visit.',
    '[{"label":"Delivery","value":"Delivery mentioned","basis":"reported"},{"label":"Weight","value":"52 kg","basis":"confirmed"}]',
    'Visited Anita. She delivered two weeks ago. Weight 52 kg.',
    'en-IN'),
-  ('v4', 'asha2@demo.asha-scribe.test', 1, 'ಲಕ್ಷ್ಮಿ (synthetic)', 'antenatal',
+  ('v4', 'asha2+clerk_test@example.com', 1, 'ಲಕ್ಷ್ಮಿ (synthetic)', 'antenatal',
    'ಅವರು 7 ತಿಂಗಳ ಗರ್ಭಿಣಿ.',
    '[{"label":"Pregnancy stage","value":"7 ತಿಂಗಳು","basis":"reported"}]',
    'ನಿನ್ನೆ ನಾನು ಲಕ್ಷ್ಮಿ ಅವರ ಮನೆಗೆ ಭೇಟಿ ನೀಡಿದೆ. ಅವರು 7 ತಿಂಗಳ ಗರ್ಭಿಣಿ.',
    'kn-IN'),
-  ('v5', 'asha3@demo.asha-scribe.test', 2, 'Geeta (synthetic)', 'general',
+  ('v5', 'asha3+clerk_test@example.com', 2, 'Geeta (synthetic)', 'general',
    'Household visit. Family reports everyone is well.',
    '[]',
    'Visited Geeta. Everyone in the family is well.',

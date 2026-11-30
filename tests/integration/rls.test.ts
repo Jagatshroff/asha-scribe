@@ -59,7 +59,7 @@ const denied = async (p: Promise<unknown>, pattern: RegExp) => {
 let admin: Who, sup: Who, workerA: Who, workerB: Who, visitA: string;
 
 before(async () => {
-  admin = await login('admin@demo.asha-scribe.test', 'demo-admin-pass');
+  admin = await login('admin+clerk_test@example.com', 'demo-admin-pass');
   workerA = await register('worker-a');
   workerB = await register('worker-b');
   const s = await register('supervisor');
@@ -251,5 +251,61 @@ describe('shared rate limits (F-02)', () => {
   test('the app role cannot read or edit the counters directly', async () => {
     await denied(q(null, 'select * from rate_limits'), /permission denied/);
     await denied(q(null, 'delete from rate_limits'), /permission denied/);
+  });
+});
+
+describe('Clerk identity (migration 005)', () => {
+  const sessHash = () => createHash('sha256').update(`clerk:sess_${randomBytes(8).toString('hex')}`).digest();
+  const link = (clerkId: string, email: string | null, hash: Buffer, allow = true) =>
+    q<{ id: string | null }>(null, 'select auth_clerk_link($1, $2, $3, $4, 12, $5) as id', [clerkId, email, 'Test (synthetic)', hash, allow]).then((r) => r.rows[0]!.id);
+  const clerkId = () => `user_it${randomBytes(8).toString('hex')}`;
+
+  test('a new Clerk user becomes an ASHA worker, and the session works with RLS', async () => {
+    const h = sessHash();
+    const id = await link(clerkId(), `clerk-new.${run}+clerk_test@example.com`, h);
+    assert.ok(id);
+    const me = await q<{ role: string }>({ id: id!, token: h }, 'select role from users where id = app_current_user_id()');
+    assert.equal(me.rows[0]!.role, 'asha_worker');
+    assert.equal((await q<{ ok: boolean }>(null, 'select auth_clerk_resume($1) as ok', [h])).rows[0]!.ok, true);
+  });
+
+  test('an existing account is linked by its verified email, keeping its role and data', async () => {
+    const w = await register('clerk-link');
+    const h = sessHash();
+    const id = await link(clerkId(), `clerk-link.${run}@it.asha-scribe.test`, h);
+    assert.equal(id, w.id);
+  });
+
+  test('with self-sign-up off, an unknown person gets no account', async () => {
+    assert.equal(await link(clerkId(), `nobody.${run}+clerk_test@example.com`, sessHash(), false), null);
+  });
+
+  test('a deactivated account cannot sign in through Clerk', async () => {
+    const w = await register('clerk-inactive');
+    await q(admin, 'select admin_set_user_active($1, false)', [w.id]);
+    assert.equal(await link(clerkId(), `clerk-inactive.${run}@it.asha-scribe.test`, sessHash()), null);
+  });
+
+  test('a session hash cannot be moved to another user', async () => {
+    const h = sessHash();
+    const a = await link(clerkId(), `clerk-a.${run}+clerk_test@example.com`, h);
+    await link(clerkId(), `clerk-b.${run}+clerk_test@example.com`, h);
+    const me = await q<{ id: string }>({ id: a!, token: h }, 'select app_current_user_id() as id');
+    assert.equal(me.rows[0]!.id, a);
+  });
+
+  test('Clerk account deletion anonymises, ends sessions, and frees the Clerk id', async () => {
+    const h = sessHash();
+    const cid = clerkId();
+    const id = await link(cid, `clerk-del.${run}+clerk_test@example.com`, h);
+    const out = await q<{ c: string }>({ id: id!, token: h }, 'select account_delete_clerk() as c');
+    assert.equal(out.rows[0]!.c, cid);
+    assert.equal((await q<{ ok: boolean }>(null, 'select auth_clerk_resume($1) as ok', [h])).rows[0]!.ok, false);
+    assert.equal(await link(cid, null, sessHash(), false), null, 'deleted account must not come back');
+  });
+
+  test('the app role cannot set clerk_user_id directly', async () => {
+    const w = await register('clerk-direct');
+    await denied(q(w, "update users set clerk_user_id = 'user_hijack00000000' where id = app_current_user_id()"), /permission denied/);
   });
 });

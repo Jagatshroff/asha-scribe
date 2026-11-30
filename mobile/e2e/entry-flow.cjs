@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const S = process.argv[2] ?? '.';
 let pass = 0, fail = 0;
+async function codeIfAsked(p){ await p.getByText(/Check your email|^Hello,/).first().waitFor({timeout:25000}); if(await p.getByText('Check your email').isVisible()){ await p.getByLabel('Code').fill('424242'); await p.getByRole('button',{name:'Continue'}).click(); } }
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 (async () => {
   const b = await chromium.launch();
@@ -31,22 +32,26 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.getByLabel('Password').waitFor();
   ok(new URL(p.url()).pathname === '/login', 'sign-in follows onboarding');
   await p.screenshot({ path: `${S}/flow-3-signin.png` });
-  await p.getByLabel('Email').fill('asha1@demo.asha-scribe.test');
+  await p.getByLabel('Email').fill('asha1+clerk_test@example.com');
   await p.getByLabel('Password').fill('demo-worker-pass');
   const srv = p.getByLabel(/server/i); if (await srv.count()) await srv.fill('http://localhost:3100');
   await p.getByRole('button', { name: /sign in/i }).click();
+  await codeIfAsked(p);
   await p.getByText(/^Hello,/).waitFor({ timeout: 15000 });
   ok(new URL(p.url()).pathname === '/', 'home loads after successful sign-in (no pricing step)');
   await p.screenshot({ path: `${S}/flow-4-home.png` });
 
   // Later launches skip the intro.
-  const p2 = await ctx.newPage(); // same storage, new tab: token gone, intro flag kept
-  await p2.goto('http://localhost:8081/');
-  await p2.getByLabel('Password').waitFor({ timeout: 15000 });
-  ok(new URL(p2.url()).pathname === '/login', 'second launch goes straight to sign-in');
   await p.reload();
   await p.getByText(/^Hello,/).waitFor({ timeout: 15000 });
   ok(true, 'signed-in relaunch goes straight to home');
+  // Sign out (Clerk session cookies and storage), keep the intro flag.
+  await ctx.clearCookies();
+  await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k !== 'asha.introSeen') localStorage.removeItem(k); });
+  const p2 = await ctx.newPage();
+  await p2.goto('http://localhost:8081/');
+  await p2.getByLabel('Password').waitFor({ timeout: 15000 });
+  ok(new URL(p2.url()).pathname === '/login', 'signed-out relaunch goes straight to sign-in (intro skipped)');
 
   // A deep link to a protected screen while signed out goes to sign-in, not welcome.
   await p2.goto('http://localhost:8081/visits');

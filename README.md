@@ -83,13 +83,18 @@ variables. To start over: `npm run db:reset && npm run db:seed`.
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Administrator | `admin@demo.asha-scribe.test` | `demo-admin-pass` |
-| Supervisor | `supervisor@demo.asha-scribe.test` | `demo-supervisor-pass` |
-| ASHA worker (assigned) | `asha1@demo.asha-scribe.test` | `demo-worker-pass` |
-| ASHA worker (assigned, Kannada) | `asha2@demo.asha-scribe.test` | `demo-worker-pass` |
-| ASHA worker (not assigned) | `asha3@demo.asha-scribe.test` | `demo-worker-pass` |
+| Administrator | `admin+clerk_test@example.com` | `demo-admin-pass` |
+| Supervisor | `supervisor+clerk_test@example.com` | `demo-supervisor-pass` |
+| ASHA worker (assigned) | `asha1+clerk_test@example.com` | `demo-worker-pass` |
+| ASHA worker (assigned, Kannada) | `asha2+clerk_test@example.com` | `demo-worker-pass` |
+| ASHA worker (not assigned) | `asha3+clerk_test@example.com` | `demo-worker-pass` |
 
 These passwords are public. Never load the demo seed into a deployment that holds real data.
+
+**Sign-in is handled by Clerk.** Set `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (see `.env.example`); without
+them the app starts and shows "Clerk key not set". To put the demo accounts into your Clerk development instance
+with these passwords, run `CLERK_SECRET_KEY=sk_test_… scripts/clerk-import.sh '%+clerk_test@example.com'`. On a
+new device Clerk asks for an email code; `+clerk_test` addresses accept `424242` in development instances.
 
 New sign-ups always become ASHA workers. Only an administrator can grant supervisor or administrator access.
 There is no way to create the first administrator through the app; the seed does it with database superuser
@@ -121,13 +126,15 @@ Every protection is enforced in the database, not only hidden in the interface.
   - Workers see and change only their own visits and follow-ups.
   - Supervisors see only the workers an administrator assigned to them, read-only.
   - Administrators manage accounts and see counts, but no policy lets them read visit rows.
-- **Passwords** are hashed with bcrypt inside PostgreSQL. The app's role cannot read password hashes or
-  sessions at all.
-- **No self-escalation.** Sign-up can only create an ASHA worker. Column grants stop users changing their own
+- **Sign-in is Clerk.** Clerk checks passwords, codes and new devices. The server verifies the Clerk session on
+  every request, then the database maps it to an account and a session row, so row level security is unchanged.
+  Roles and supervisor assignments live in the database, never in client claims. Existing users were imported
+  with their bcrypt hashes (`scripts/clerk-import.sh`), so nobody had to reset a password.
+- **No self-escalation.** Sign-up can only create an ASHA worker (`ALLOW_SELF_SIGNUP=false` makes it invite-only). Column grants stop users changing their own
   role. Admin functions check the caller inside the database and refuse changes to the caller's own account.
-- **Sessions** use a 256-bit random token in an httpOnly, SameSite=Lax cookie (Secure in production). Sign-out,
-  role changes and deactivation delete sessions, so a copied cookie stops working at once. Sign-in is
-  rate-limited, and gives one message for a wrong email or a wrong password.
+- **Sessions.** Clerk session tokens live for 60 seconds, so a revoked Clerk session stops working within a
+  minute. Role changes and deactivation in ASHA Scribe take effect on the next request. The phone API accepts
+  only `Authorization: Bearer` tokens, never cookies. Account deletion needs a sign-in within the last 10 minutes.
 - **Validation.** Every input is validated on the server. Extraction output is checked against a strict schema
   before it is shown, and the save schema requires explicit confirmation.
 - **Duplicate protection.** Each save carries a request id; the database's unique constraint makes a retried save

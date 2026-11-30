@@ -9,9 +9,10 @@ bearer token kept in the phone's secure storage.
 
 1. Start the server (from the repo root): `docker compose up`.
 2. `cd mobile && npm install`
-3. `EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3000 npx expo start`
+3. `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_… EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3000 npx expo start`
+   (same Clerk app as the server; without the key the app opens and says it is missing)
 4. Open in Expo Go and sign in with a demo worker, for example
-   `asha1@demo.asha-scribe.test` / `demo-worker-pass`. The server address can
+   `asha1+clerk_test@example.com` / `demo-worker-pass`. The server address can
    also be changed on the sign-in screen.
 
 To try it in a browser, add the web origin to the server's

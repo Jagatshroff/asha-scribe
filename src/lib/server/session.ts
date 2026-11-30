@@ -1,53 +1,67 @@
 import 'server-only';
-import { createHash, randomBytes } from 'node:crypto';
-import { cookies, headers } from 'next/headers';
+import { createHash } from 'node:crypto';
+import { cache } from 'react';
+import { headers } from 'next/headers';
+import { auth, currentUser } from '@clerk/nextjs/server';
+import { withSession } from './db.ts';
 
-export const SESSION_COOKIE = 'asha_session';
+// Clerk is the identity provider. Clerk verifies the session (cookie on the
+// web, `Authorization: Bearer <session token>` from the phone app); the
+// database then maps it to an internal session row so that row level
+// security works exactly as before. See db/migrations/005_clerk_identity.sql.
 
 export function sessionTtlHours(): number {
   const n = Number(process.env.SESSION_TTL_HOURS ?? 12);
   return Number.isInteger(n) && n >= 1 && n <= 168 ? n : 12;
 }
 
-// 256-bit random token for the cookie. The database stores only its SHA-256.
-export function newSessionToken(): string {
-  return randomBytes(32).toString('base64url');
+// New Clerk users become ASHA workers unless this is set to "false"; then
+// only accounts that already exist in the database (imported or created by
+// an administrator) can sign in. Sign-up can also be closed in Clerk itself.
+const allowSelfSignup = () => process.env.ALLOW_SELF_SIGNUP !== 'false';
+
+export function hashSession(sessionId: string): Buffer {
+  return createHash('sha256').update(`clerk:${sessionId}`, 'utf8').digest();
 }
 
-export function hashToken(token: string): Buffer {
-  return createHash('sha256').update(token, 'utf8').digest();
-}
-
-// The session token from `Authorization: Bearer` (the phone app), or null.
+// The bearer token the phone app sent, or null. The JSON API requires one,
+// so a browser cookie alone can never call it (no CSRF surface).
 export async function bearerToken(): Promise<string | null> {
-  const auth = (await headers()).get('authorization');
-  const m = auth ? /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(auth) : null;
+  const value = (await headers()).get('authorization');
+  const m = value ? /^Bearer ([A-Za-z0-9._-]{20,4096})$/.exec(value) : null;
   return m?.[1] ?? null;
 }
 
 // The hex form the database expects in app.session, or null for no session.
-// A bearer token (phone app) takes precedence over the cookie (web app); both
-// map to the same database session rows and row level security.
-export async function currentTokenHashHex(): Promise<string | null> {
-  const token = (await bearerToken()) ?? (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token || token.length > 100) return null;
-  return hashToken(token).toString('hex');
-}
+// Memoized for one request.
+export const currentTokenHashHex = cache(async (): Promise<string | null> => {
+  const { userId, sessionId } = await auth();
+  if (!userId || !sessionId) return null;
+  const hash = hashSession(sessionId);
 
-// Call only from a Server Action or Route Handler.
-export async function setSessionCookie(token: string): Promise<void> {
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    // Browsers drop Secure cookies on plain http (except localhost), so a
-    // deployment served over http must set COOKIE_SECURE=false to sign in.
-    secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: sessionTtlHours() * 3600,
-  });
-}
-
-// Call only from a Server Action or Route Handler.
-export async function clearSessionCookie(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
-}
+  const live = await withSession(null, (db) =>
+    db.query<{ ok: boolean }>('select auth_clerk_resume($1) as ok', [hash]).then((r) => r.rows[0]?.ok === true),
+  );
+  if (!live) {
+    // First request of this Clerk session: link or provision the account.
+    // The email comes from Clerk's server-side user record, verified only.
+    const u = await currentUser();
+    const primary = u?.emailAddresses.find((e) => e.id === u.primaryEmailAddressId);
+    const email = primary?.verification?.status === 'verified' ? primary.emailAddress : null;
+    const name = [u?.firstName, u?.lastName].filter(Boolean).join(' ');
+    const id = await withSession(null, (db) =>
+      db
+        .query<{ id: string | null }>('select auth_clerk_link($1, $2, $3, $4, $5, $6) as id', [
+          userId,
+          email,
+          name,
+          hash,
+          sessionTtlHours(),
+          allowSelfSignup(),
+        ])
+        .then((r) => r.rows[0]?.id ?? null),
+    );
+    if (!id) return null;
+  }
+  return hash.toString('hex');
+});
