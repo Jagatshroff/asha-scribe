@@ -42,3 +42,6 @@ next-env.d.ts
 
 # The example file holds no secrets and must be committed.
 !.env.example
+
+# Clerk CLI and SDK local files (keyless claim tokens). Never commit.
+.clerk/
