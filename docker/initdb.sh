@@ -38,6 +38,20 @@ for file in /asha-db/migrations/*.sql; do
     -c "insert into schema_migrations (version) values ('${version}')"
 done
 
+# First administrator for a real deployment (no demo seed). The password is
+# random and unknown: this person signs in with Clerk using this email, and
+# the account is linked by that verified email on first sign-in.
+if [ -n "${INITIAL_ADMIN_EMAIL:-}" ]; then
+  psql -v ON_ERROR_STOP=1 -q --username "$POSTGRES_USER" --dbname "$DB_NAME" -1 -v email="$INITIAL_ADMIN_EMAIL" <<'SQL'
+set role asha_owner;
+set search_path = public, extensions;
+insert into users (email, full_name, password_hash, role)
+values (lower(btrim(:'email')), 'Administrator', crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')), 'admin')
+on conflict (email) do update set role = 'admin', is_active = true;
+SQL
+  echo "Initial administrator created."
+fi
+
 if [ "${SEED_DEMO:-true}" = "true" ]; then
   psql -v ON_ERROR_STOP=1 -q --username "$POSTGRES_USER" --dbname "$DB_NAME" -1 \
     -c "set role asha_owner" -f /asha-db/seed/demo.sql

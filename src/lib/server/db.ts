@@ -4,11 +4,21 @@ import { Pool, type PoolClient } from 'pg';
 // One pool per server process; survives dev-server hot reloads.
 const globalForPool = globalThis as unknown as { __ashaPool?: Pool };
 
+// Hosts like Render pass the database host and a generated password as
+// separate settings, so the password never has to be pasted into a URL.
+function urlFromParts(): string | undefined {
+  const { DB_HOST, DB_APP_PASSWORD } = process.env;
+  if (!DB_HOST || !DB_APP_PASSWORD) return undefined;
+  const port = process.env.DB_PORT ?? '5432';
+  const name = process.env.DB_NAME ?? 'asha_scribe';
+  return `postgres://asha_app:${encodeURIComponent(DB_APP_PASSWORD)}@${DB_HOST}:${port}/${name}`;
+}
+
 function pool(): Pool {
   if (!globalForPool.__ashaPool) {
-    const connectionString = process.env.DATABASE_URL;
+    const connectionString = process.env.DATABASE_URL ?? urlFromParts();
     if (!connectionString) {
-      throw new Error('DATABASE_URL is not set. Run scripts/db-setup.sh first.');
+      throw new Error('DATABASE_URL (or DB_HOST and DB_APP_PASSWORD) is not set. Run scripts/db-setup.sh first.');
     }
     globalForPool.__ashaPool = new Pool({ connectionString, max: 10 });
   }
